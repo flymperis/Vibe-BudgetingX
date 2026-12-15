@@ -42,15 +42,12 @@ export default function ReportsInvestmentsPage() {
               caption={t('reports.cryptoChartCaption', { year })}
             />
           </ReportCard>
-          <SectionHeader
-            title={t('reports.stocksHeading', { value: formatMoney(data.stock_value, { currency: '$' }) })}
-          />
+          <SectionHeader title={t('reports.stocksHeading', { value: formatMoney(data.stock_value) })} />
           <ReportCard>
             <Hint>{t('reports.stocksChartHint')}</Hint>
             <BalanceChart
               chart={data.stock_chart}
               year={year}
-              currency="$"
               baseline={data.stock_baseline}
               caption={t('reports.stocksChartCaption', { year })}
             />

@@ -161,9 +161,9 @@ export default function ReportsOverviewPage() {
             />
             <ListRow
               title={t('reports.stocks')}
-              subtitle={t('reports.quotedInUsd')}
+              subtitle="EUR"
               amount={data.stock_value}
-              amountProps={{ tone: 'all', currency: '$' }}
+              amountProps={{ tone: 'all' }}
             />
           </ListGroup>
           <Hint className="mx-0.5 mt-2">{t('reports.notSummed')}</Hint>

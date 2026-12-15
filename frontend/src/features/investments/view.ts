@@ -100,7 +100,7 @@ export function cryptoView(p: CryptoPortfolio): PortfolioView {
 export function stockView(p: StockPortfolio): PortfolioView {
   return {
     kind: 'stocks',
-    currency: '$',
+    currency: '€',
     quantityDigits: 4,
     totalValue: p.total_value ?? null,
     totalInvested: p.total_invested,

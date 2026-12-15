@@ -105,7 +105,7 @@ describe('Reports overview', () => {
     expect(await screen.findByText('2.000,00 €')).toBeInTheDocument()
     expect(screen.getByText('1.000,00 € ανά ενεργό μήνα')).toBeInTheDocument()
     expect(screen.getByText('55,0%')).toBeInTheDocument()
-    expect(screen.getByText('$6.103,69')).toBeInTheDocument()
+    expect(screen.getByText('6.103,69 €')).toBeInTheDocument()
     expect(screen.getByText(/Καλύτερος μήνας ο Ιανουάριος/)).toBeInTheDocument()
     const months = screen.getByRole('list', { name: 'Μήνα προς μήνα' })
     expect(within(months).getAllByRole('listitem')).toHaveLength(2)

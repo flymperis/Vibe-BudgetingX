@@ -100,14 +100,19 @@ def fetch_coingecko_history_eur(coin_id: str, price_date_iso: str) -> float | No
     return None
 
 def fetch_stock_month_close_usd(symbol: str, price_date_iso: str) -> float | None:
-    """Last available close in the month window up to price_date_iso, in USD."""
+    """Last available close in the month window up to price_date_iso, in EUR.
+
+    Function name kept for backwards compatibility with existing callers/tests.
+    """
     lookup = _quote_lookup_symbol(symbol)
     try:
         import yfinance as yf
 
         end_d = datetime.strptime(price_date_iso, "%Y-%m-%d").date()
         start_d = end_d.replace(day=1)
-        hist = yf.Ticker(lookup).history(
+        ticker = yf.Ticker(lookup)
+        currency = getattr(ticker, "fast_info", {}).get("currency")
+        hist = ticker.history(
             start=start_d.isoformat(),
             end=(end_d + timedelta(days=1)).isoformat(),
             auto_adjust=True,
@@ -117,7 +122,7 @@ def fetch_stock_month_close_usd(symbol: str, price_date_iso: str) -> float | Non
         close = float(hist["Close"].iloc[-1])
         if close <= 0:
             return None
-        return _listing_price_to_usd(lookup, close)
+        return _listing_price_to_eur(lookup, close, currency=currency)
     except Exception:
         return None
 
@@ -226,22 +231,25 @@ _EUR_LISTING_SUFFIXES = (
     ".PA",
     ".MI",
     ".HE",
-    ".SW",
     ".BR",
     ".VI",
-    ".OL",
-    ".ST",
-    ".CO",
     ".IR",
     ".LS",
     ".MC",
     ".BE",
-    ".WA",
+    ".DU",
+    ".F",
+    ".HM",
+    ".MU",
+    ".SG",
+    ".HA",
+    ".TG",
 )
 
 _GBP_LISTING_SUFFIXES = (".L",)
 
 _FREEDOM_EU_SUFFIX = ".EU"
+
 
 def _quote_lookup_symbol(symbol):
     """Map broker symbols to a symbol Yahoo/Finnhub can quote."""
@@ -249,6 +257,7 @@ def _quote_lookup_symbol(symbol):
     if sym.endswith(_FREEDOM_EU_SUFFIX):
         return f"{sym[: -len(_FREEDOM_EU_SUFFIX)]}.DE"
     return sym
+
 
 def _finnhub_request(path):
     token = FINNHUB_API_KEY
@@ -263,22 +272,42 @@ def _finnhub_request(path):
     except (URLError, HTTPError, json.JSONDecodeError, OSError):
         return None
 
-def _yfinance_last_price(symbol):
+
+def _yfinance_quote(symbol):
+    """Return (price, currency, change_24h) from yfinance, or (None, None, None)."""
     try:
         import yfinance as yf
 
         ticker = yf.Ticker(symbol)
-        price = getattr(ticker, "fast_info", {}).get("lastPrice")
+        fast = getattr(ticker, "fast_info", {}) or {}
+        currency = fast.get("currency")
+        price = fast.get("lastPrice")
+        prev = fast.get("previousClose") or fast.get("regularMarketPreviousClose")
         if price is not None and float(price) > 0:
-            return float(price)
+            last = float(price)
+            change_24h = None
+            if prev is not None and float(prev) > 0:
+                change_24h = (last - float(prev)) / float(prev) * 100.0
+            return last, currency, change_24h
         hist = ticker.history(period="5d")
         if hist is not None and not hist.empty:
             close = float(hist["Close"].iloc[-1])
             if close > 0:
-                return close
+                change_24h = None
+                if len(hist) >= 2:
+                    prev_close = float(hist["Close"].iloc[-2])
+                    if prev_close > 0:
+                        change_24h = (close - prev_close) / prev_close * 100.0
+                return close, currency, change_24h
     except Exception:
-        return None
-    return None
+        return None, None, None
+    return None, None, None
+
+
+def _yfinance_last_price(symbol):
+    price, _currency, _change = _yfinance_quote(symbol)
+    return price
+
 
 def _finnhub_fx_to_usd(pair):
     """OANDA:EUR_USD / OANDA:GBP_USD → USD per 1 unit of base currency."""
@@ -304,17 +333,67 @@ def _finnhub_fx_to_usd(pair):
         return yf_rate
     return None
 
-def _listing_price_to_usd(symbol, price):
-    sym = symbol.upper()
-    if any(sym.endswith(suf) for suf in _GBP_LISTING_SUFFIXES):
-        rate = _finnhub_fx_to_usd("OANDA:GBP_USD")
-        if rate:
-            return price * rate
-    if any(sym.endswith(suf) for suf in _EUR_LISTING_SUFFIXES):
-        rate = _finnhub_fx_to_usd("OANDA:EUR_USD")
-        if rate:
-            return price * rate
+
+def _fx_to_eur(currency: str) -> float | None:
+    """EUR per 1 unit of `currency`, cached via _fx_usd_cache."""
+    cur = currency.upper()
+    if cur == "EUR":
+        return 1.0
+    if cur == "USD":
+        eur_usd = _finnhub_fx_to_usd("OANDA:EUR_USD")
+        return (1.0 / eur_usd) if eur_usd and eur_usd > 0 else None
+    if cur == "GBP":
+        gbp_usd = _finnhub_fx_to_usd("OANDA:GBP_USD")
+        eur_usd = _finnhub_fx_to_usd("OANDA:EUR_USD")
+        if gbp_usd and gbp_usd > 0 and eur_usd and eur_usd > 0:
+            return gbp_usd / eur_usd
+        return _yfinance_last_price("GBPEUR=X")
+    cache_key = f"YF:{cur}_EUR"
+    now = time.time()
+    cached = _fx_usd_cache
+    with _fx_usd_cache_lock:
+        if not cached["rates"] or (now - cached["fetched_at"]) >= PRICE_CACHE_TTL:
+            cached["rates"] = {}
+            cached["fetched_at"] = now
+        if cache_key in cached["rates"]:
+            return cached["rates"][cache_key]
+    rate = _yfinance_last_price(f"{cur}EUR=X")
+    if rate and rate > 0:
+        with _fx_usd_cache_lock:
+            cached["rates"][cache_key] = rate
+        return rate
+    return None
+
+
+def _listing_price_to_eur(symbol, price, currency=None):
+    """Convert a listing's raw quote into EUR.
+
+    Uses the quote's explicit `currency` when available (from Yahoo fast_info,
+    handling GBp/GBX pence as GBP / 100); otherwise falls back to exchange
+    suffix heuristics (EUR exchanges stay in EUR, .L is GBP, US stocks USD).
+    """
+    if currency:
+        raw_cur = str(currency).strip()
+        if raw_cur in ("GBp", "GBX"):
+            price = price / 100.0
+            cur = "GBP"
+        else:
+            cur = raw_cur.upper()
+    else:
+        sym = (symbol or "").upper()
+        if any(sym.endswith(suf) for suf in _EUR_LISTING_SUFFIXES):
+            cur = "EUR"
+        elif any(sym.endswith(suf) for suf in _GBP_LISTING_SUFFIXES):
+            cur = "GBP"
+        else:
+            cur = "USD"
+    if cur == "EUR":
+        return price
+    rate = _fx_to_eur(cur)
+    if rate and rate > 0:
+        return price * rate
     return price
+
 
 def peek_finnhub_quotes(symbols) -> dict:
     """Return whatever is in the in-process cache for these symbols, without
@@ -327,6 +406,7 @@ def peek_finnhub_quotes(symbols) -> dict:
         if _stock_price_cache["prices"] and (now - _stock_price_cache["fetched_at"]) < PRICE_CACHE_TTL:
             return {sym: _stock_price_cache["prices"][sym] for sym in symbols if sym in _stock_price_cache["prices"]}
     return {}
+
 
 def fetch_finnhub_quotes(symbols, force=False):
     if not symbols:
@@ -344,6 +424,7 @@ def fetch_finnhub_quotes(symbols, force=False):
     prices = {}
     for sym in sorted(set(symbols)):
         raw = None
+        currency = None
         change_24h = None
         lookup = _quote_lookup_symbol(sym)
         data = _finnhub_request(f"/quote?symbol={lookup}") if FINNHUB_API_KEY else None
@@ -351,12 +432,14 @@ def fetch_finnhub_quotes(symbols, force=False):
             raw = float(data["c"])
             change_24h = float(data["dp"]) if data.get("dp") is not None else None
         if raw is None:
-            yf_raw = _yfinance_last_price(lookup)
+            yf_raw, yf_cur, yf_change = _yfinance_quote(lookup)
             if yf_raw is not None and yf_raw > 0:
                 raw = yf_raw
+                currency = yf_cur
+                change_24h = yf_change
         if raw is not None and raw > 0:
             prices[sym] = {
-                "price": _listing_price_to_usd(lookup, raw),
+                "price": _listing_price_to_eur(lookup, raw, currency=currency),
                 "change_24h": change_24h,
                 "source": "finnhub" if data and data.get("c") else "yfinance",
             }

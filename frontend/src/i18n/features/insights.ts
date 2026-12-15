@@ -13,7 +13,7 @@ export const insightsEl = {
   'investments.finnhubHint':
     'Προαιρετικά: όρισε το FINNHUB_API_KEY στον server για αναζήτηση συμβόλων. Οι τιμές έρχονται από το Yahoo (yfinance) χωρίς αυτό.',
   'investments.stocksHint':
-    'Σύμβολο: γράψε αυτό που δείχνει ο broker σου (π.χ. VUAA.EU στο Freedom24). Οι τιμές βρίσκονται από τη βασική εισαγωγή (π.χ. VUAA.DE) και εμφανίζονται σε δολάρια (USD). Μετά την προσθήκη πάτησε «Ανανέωση τιμών».',
+    'Σύμβολο: γράψε αυτό που δείχνει ο broker σου (π.χ. VUAA.DE για Revolut / Xetra ή VUAA.EU στο Freedom24). Οι τιμές εμφανίζονται σε ευρώ (€) — ξένα νομίσματα μετατρέπονται αυτόματα. Μετά την προσθήκη πάτησε «Ανανέωση τιμών».',
   'investments.holdings': 'Θέσεις',
   'investments.qtyOf': '{qty} {symbol}',
   'investments.holdingDetails': 'Λεπτομέρειες για {name}',
@@ -85,9 +85,8 @@ export const insightsEl = {
   'reports.bank': 'Τράπεζα',
   'reports.crypto': 'Crypto',
   'reports.stocks': 'Μετοχές',
-  'reports.quotedInUsd': 'σε δολάρια (USD)',
   'reports.notSummed':
-    'Δεν αθροίζονται: οι μετοχές τιμολογούνται σε δολάρια και η εφαρμογή δεν κρατά ισοτιμία, οπότε ένα συνολικό ποσό θα ήταν επινοημένο.',
+    'Εμφανίζονται ξεχωριστά: υπόλοιπο τράπεζας και επενδύσεις των οποίων η αξία αγοράς μεταβάλλεται καθημερινά.',
   'reports.bankBalanceTitle': 'Υπόλοιπο τράπεζας μέσα στο {year}',
   'reports.bankBalanceHint':
     'Υπόλοιπο στο τέλος κάθε μήνα για: {account}. Ο τρέχων μήνας φτάνει μέχρι σήμερα. Άγγιξε ένα σημείο για το υπόλοιπο και τη μεταβολή (Δ).',
@@ -130,7 +129,7 @@ export const insightsEl = {
   'reports.cryptoChartHint':
     'Αξία σε ευρώ στο τέλος κάθε μήνα: οι θέσεις σου × την τιμή τέλους μήνα (αποθηκεύεται μετά την πρώτη φόρτωση· ιστορικό CoinGecko για τους παλιούς μήνες). Ο τρέχων μήνας με τη σημερινή τιμή. Άγγιξε ένα σημείο για αξία και Δ.',
   'reports.stocksChartHint':
-    'Αξία σε δολάρια στο τέλος κάθε μήνα: οι μετοχές σου × το κλείσιμο του μήνα (αποθηκεύεται μετά την πρώτη φόρτωση· Yahoo/yfinance για τους παλιούς μήνες). Ο τρέχων μήνας με την τελευταία τιμή. Άγγιξε ένα σημείο για αξία και Δ.',
+    'Αξία σε ευρώ στο τέλος κάθε μήνα: οι μετοχές σου × το κλείσιμο του μήνα (αποθηκεύεται μετά την πρώτη φόρτωση· Yahoo/yfinance για τους παλιούς μήνες). Ο τρέχων μήνας με την τελευταία τιμή. Άγγιξε ένα σημείο για αξία και Δ.',
   'reports.cryptoChartCaption': 'Αξία crypto ανά μήνα για το {year}',
   'reports.stocksChartCaption': 'Αξία μετοχών ανά μήνα για το {year}',
 } as const
@@ -148,7 +147,7 @@ export const insightsEn: Record<keyof typeof insightsEl, string> = {
   'investments.finnhubHint':
     'Optional: set FINNHUB_API_KEY on the server for symbol search. Without it, live prices come from Yahoo (yfinance).',
   'investments.stocksHint':
-    'Symbol: use what your broker shows (e.g. VUAA.EU on Freedom24). Live prices resolve via the underlying listing (e.g. VUAA.DE) and display in USD. Tap “Refresh prices” after adding a holding.',
+    'Symbol: use what your broker shows (e.g. VUAA.DE on Revolut / Xetra or VUAA.EU on Freedom24). Prices display in EUR (€) — non-EUR quotes are converted automatically. Tap “Refresh prices” after adding a holding.',
   'investments.holdings': 'Holdings',
   'investments.qtyOf': '{qty} {symbol}',
   'investments.holdingDetails': 'Details for {name}',
@@ -220,9 +219,7 @@ export const insightsEn: Record<keyof typeof insightsEl, string> = {
   'reports.bank': 'Bank',
   'reports.crypto': 'Crypto',
   'reports.stocks': 'Stocks',
-  'reports.quotedInUsd': 'quoted in USD',
-  'reports.notSummed':
-    'These are not added together: stocks are priced in dollars and the app holds no exchange rate, so a combined total would be a made-up number.',
+  'reports.notSummed': 'Shown separately: bank cash and investments whose market value fluctuates daily.',
   'reports.bankBalanceTitle': 'Bank balance through {year}',
   'reports.bankBalanceHint':
     'Balance at the end of each month for: {account}. The current month runs through today. Tap a point for the balance and the change (Δ).',
@@ -265,7 +262,7 @@ export const insightsEn: Record<keyof typeof insightsEl, string> = {
   'reports.cryptoChartHint':
     "Value in EUR at each month-end: your holdings × the month-end price (stored after first load; CoinGecko history for past months). The current month uses today's price. Tap a point for value and Δ.",
   'reports.stocksChartHint':
-    'Value in USD at each month-end: your shares × the month-end close (stored after first load; Yahoo/yfinance for past months). The current month uses the latest quote. Tap a point for value and Δ.',
+    'Value in EUR at each month-end: your shares × the month-end close (stored after first load; Yahoo/yfinance for past months). The current month uses the latest quote. Tap a point for value and Δ.',
   'reports.cryptoChartCaption': 'Crypto portfolio value by month for {year}',
   'reports.stocksChartCaption': 'Stocks portfolio value by month for {year}',
 }

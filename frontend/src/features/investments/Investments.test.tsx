@@ -221,6 +221,42 @@ describe('Investments screen', () => {
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('Fill in Coin ID, Symbol, and Name.')
   })
 
+  it('shows stocks in EUR and uses EUR labels in the stock form', async () => {
+    const data = payload()
+    data.stocks = {
+      total_value: 250.85,
+      total_invested: 240,
+      total_pnl: 10.85,
+      total_pnl_pct: 4.52,
+      prices_loaded: true,
+      prices_age_seconds: 3,
+      holdings: [
+        {
+          symbol: 'VUAA.DE',
+          ticker: 'VUAA',
+          instrument_name: 'Vanguard S&P 500',
+          quantity: 2,
+          total_cost: 240,
+          avg_buy_price: 120,
+          current_price: 125.425,
+          change_24h: 0.75,
+          current_value: 250.85,
+          pnl: 10.85,
+          pnl_pct: 4.52,
+        },
+      ],
+      transactions: [],
+    }
+    serve(data)
+    const user = userEvent.setup()
+    renderScreen('/investments/stocks')
+    expect((await screen.findAllByText('250,85 €')).length).toBeGreaterThan(0)
+    await user.click(screen.getAllByRole('button', { name: 'Νέα συναλλαγή' })[0])
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByLabelText('Τιμή μετοχής (€)')).toBeInTheDocument()
+    expect(within(dialog).getByLabelText('Προμήθεια (€)')).toBeInTheDocument()
+  })
+
   it('edits and deletes a transaction (with confirmation)', async () => {
     const calls = serve(payload())
     const user = userEvent.setup()

@@ -89,7 +89,7 @@ function TxForm({ kind, tx, onOpenChange }: TxSheetProps) {
   const set = <K extends keyof TxFormState>(key: K, value: TxFormState[K]) =>
     setForm((f) => ({ ...f, [key]: value }))
   const isCrypto = kind === 'crypto'
-  const cur = isCrypto ? '€' : '$'
+  const cur = '€'
   const fid = (name: string) => `${uid}-${name}`
   const typeLabel = fid('type')
 
@@ -176,7 +176,7 @@ function TxForm({ kind, tx, onOpenChange }: TxSheetProps) {
             value={form.code}
             onChange={(e) => set('code', e.target.value)}
             onBlur={() => void resolveSymbol()}
-            placeholder={isCrypto ? 'bitcoin' : 'VUAA.EU'}
+            placeholder={isCrypto ? 'bitcoin' : 'VUAA.DE'}
             autoComplete="off"
             autoCapitalize={isCrypto ? 'none' : 'characters'}
             spellCheck={false}
@@ -246,7 +246,7 @@ function TxForm({ kind, tx, onOpenChange }: TxSheetProps) {
             id={fid('venue')}
             value={form.venue}
             onChange={(e) => set('venue', e.target.value)}
-            placeholder={isCrypto ? 'Binance' : 'Freedom24'}
+            placeholder={isCrypto ? 'Binance' : 'Revolut'}
             autoComplete="off"
           />
         </Field>

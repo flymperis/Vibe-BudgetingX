@@ -42,7 +42,7 @@ def investments(
     refresh_crypto: bool = False,
     refresh_stocks: bool = False,
 ):
-    """Holdings, totals and transaction history for crypto (EUR) and stocks (USD).
+    """Holdings, totals and transaction history for crypto (EUR) and stocks (EUR).
 
     - live=true (default): the Investments screen. Live prices for every
       holding, answered from the 5-minute in-process cache when it already has

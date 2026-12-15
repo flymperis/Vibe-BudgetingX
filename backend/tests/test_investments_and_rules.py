@@ -15,6 +15,8 @@ from fastapi.testclient import TestClient
 from vbx.api.services import investments as inv_svc
 from vbx.core import config, prices
 
+_REAL_FETCH_STOCK_QUOTES = prices.fetch_finnhub_quotes
+
 from .conftest import get_connection, register_and_login, user_id
 from .helpers_investments import (
     CRYPTO,
@@ -394,6 +396,31 @@ def test_cached_prices_and_their_age(client, monkeypatch):
     crypto = api.get("/api/investments?live=false").json()["crypto"]
     assert crypto["prices_loaded"] is False
     assert crypto["prices_age_seconds"] is None
+
+
+def test_stock_quotes_convert_to_eur(monkeypatch):
+    """EUR listings (e.g. VUAA.DE) stay in EUR directly; USD and GBp listings
+    convert to EUR via FX rates."""
+    fresh_price_caches(monkeypatch)
+    monkeypatch.setattr(prices, "_finnhub_request", lambda _path: None)
+    fx = {"OANDA:EUR_USD": 1.10, "OANDA:GBP_USD": 1.25}
+    monkeypatch.setattr(prices, "_finnhub_fx_to_usd", lambda pair: fx.get(pair))
+
+    quotes = {
+        "VUAA.DE": (125.50, "EUR", 0.85),
+        "AAPL": (220.00, "USD", -0.50),
+        "VUAA.L": (132.00, "USD", 0.40),
+        "AZN.L": (11000.0, "GBp", 1.20),
+    }
+    monkeypatch.setattr(prices, "_yfinance_quote", lambda sym: quotes.get(sym, (None, None, None)))
+
+    out = _REAL_FETCH_STOCK_QUOTES(["VUAA.DE", "VUAA.EU", "AAPL", "VUAA.L", "AZN.L"], force=True)
+    assert out["VUAA.DE"]["price"] == pytest.approx(125.50)
+    assert out["VUAA.DE"]["change_24h"] == pytest.approx(0.85)
+    assert out["VUAA.EU"]["price"] == pytest.approx(125.50)
+    assert out["AAPL"]["price"] == pytest.approx(220.00 / 1.10)
+    assert out["VUAA.L"]["price"] == pytest.approx(132.00 / 1.10)
+    assert out["AZN.L"]["price"] == pytest.approx(110.0 * 1.25 / 1.10)
 
 
 def test_finnhub_key_presence_is_reported(client, monkeypatch):

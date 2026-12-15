@@ -1,9 +1,7 @@
 """Investments: stock and crypto transactions, holdings, live prices.
 
-Currencies exactly as the old app: crypto prices, costs and values are EUR
-(CoinGecko vs_currency=eur); stock prices, costs and values are USD (quotes on
-non-USD listings are converted to USD by vbx.core.prices). The two are never
-added together.
+Currencies: both crypto (CoinGecko vs_currency=eur) and stocks/ETFs (non-EUR
+quotes converted to EUR by vbx.core.prices) are priced in EUR.
 """
 
 from __future__ import annotations
@@ -50,7 +48,7 @@ class StockTxOut(BaseModel):
     instrument_name: str
     tx_type: str
     quantity: float
-    price_per_unit: float  # USD
+    price_per_unit: float  # EUR
     fee: float
     broker: str
     transacted_at: str  # YYYY-MM-DD
@@ -137,7 +135,7 @@ class InvestmentsOut(BaseModel):
     finnhub_configured: bool
     price_cache_ttl_seconds: int
     crypto: CryptoPortfolio  # EUR
-    stocks: StockPortfolio  # USD
+    stocks: StockPortfolio  # EUR
 
 
 class StockSearchItem(BaseModel):
