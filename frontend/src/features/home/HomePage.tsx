@@ -7,7 +7,12 @@ import { useQuickAdd } from '@/app/quick-add'
 import { useSession } from '@/auth/session'
 import { useToday } from '@/bootstrap/bootstrap'
 import { Avatar } from '@/components/Avatar'
-import { AccountBalancesList, BalanceScopeHint } from '@/components/AccountBalancesList'
+import {
+  AccountBalancesList,
+  BalanceScopeHint,
+  type BalanceInvestmentItem,
+  type BalanceInvestments,
+} from '@/components/AccountBalancesList'
 import { HeroCard } from '@/components/Cards'
 import { IconTile } from '@/components/CategoryIcon'
 import { ListGroup, ListRow, SectionHeader } from '@/components/ListGroup'
@@ -23,7 +28,7 @@ import { useMonth, useMonthSearch } from '@/hooks/useMonth'
 import { useLang, useT } from '@/i18n'
 import { monthLabel } from '@/lib/dates'
 import { cn } from '@/lib/utils'
-import { useHome } from './api'
+import { useHome, useHomeInvestments } from './api'
 import { HomeBudgetCard } from './HomeBudgetCard'
 
 const RECENT_COUNT = 5
@@ -43,6 +48,41 @@ export default function HomePage() {
   const actions = useEntryActions()
   const username = session.data?.user?.username
   const data = home.data
+  const isCurrentMonth = data?.balance_scope === 'today'
+  const investmentsQuery = useHomeInvestments(isCurrentMonth)
+
+  let balanceInvestments: BalanceInvestments | null = null
+  if (isCurrentMonth && investmentsQuery.data) {
+    const { stocks, crypto } = investmentsQuery.data
+    const items: BalanceInvestmentItem[] = []
+    if (stocks.holdings.length > 0) {
+      items.push({
+        key: 'stocks',
+        label: t('accounts.stocks'),
+        to: '/investments/stocks',
+        value: stocks.prices_loaded ? (stocks.total_value ?? null) : null,
+        pnl: stocks.prices_loaded ? (stocks.total_pnl ?? null) : null,
+        pnlPct: stocks.prices_loaded ? (stocks.total_pnl_pct ?? null) : null,
+      })
+    }
+    if (crypto.holdings.length > 0) {
+      items.push({
+        key: 'crypto',
+        label: t('accounts.crypto'),
+        to: '/investments/crypto',
+        value: crypto.prices_loaded ? (crypto.total_value ?? null) : null,
+        pnl: crypto.prices_loaded ? (crypto.total_pnl ?? null) : null,
+        pnlPct: crypto.prices_loaded ? (crypto.total_pnl_pct ?? null) : null,
+      })
+    }
+    if (items.length > 0) {
+      const allLoaded = items.every((i) => i.value !== null)
+      balanceInvestments = {
+        items,
+        total: allLoaded ? items.reduce((sum, i) => sum + (i.value ?? 0), 0) : null,
+      }
+    }
+  }
 
   return (
     <>
@@ -99,6 +139,7 @@ export default function HomePage() {
             accounts={data.accounts}
             totals={data}
             hasCards={data.has_cards}
+            investments={balanceInvestments}
             payTo={(a) => ({ pathname: '/transfers', search: `?pay_card=${a.id}&month=${data.month}` })}
             empty={
               <div className="rounded-2xl border bg-card px-4 py-5 text-center text-sm text-muted-foreground shadow-card">

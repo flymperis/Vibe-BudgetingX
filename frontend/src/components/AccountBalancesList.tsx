@@ -1,14 +1,16 @@
-import { CreditCard } from 'lucide-react'
+import { ChevronRight, Coins, CreditCard, TrendingUp } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link, type To } from 'react-router'
 import type { Schema } from '@/api/types'
 import { AccountAvatar } from '@/components/AccountAvatar'
+import { IconTile } from '@/components/CategoryIcon'
 import { Money } from '@/components/Money'
 import { ProgressBar } from '@/components/ProgressBar'
 import { Button } from '@/components/ui/button'
 import { useLang, useT } from '@/i18n'
 import type { BudgetStatus } from '@/lib/budget'
 import { fullDateLabel } from '@/lib/dates'
+import { formatPercent } from '@/lib/format'
 import { formatMoney } from '@/lib/money'
 import { statementLine, type StatementTone } from '@/lib/statement'
 import { cn } from '@/lib/utils'
@@ -22,11 +24,27 @@ export interface BalanceTotals {
   net_total: number
 }
 
+export interface BalanceInvestmentItem {
+  key: 'stocks' | 'crypto'
+  label: string
+  to: To
+  value: number | null
+  pnl: number | null
+  pnlPct: number | null
+}
+
+export interface BalanceInvestments {
+  items: BalanceInvestmentItem[]
+  total: number | null
+}
+
 export interface AccountBalancesListProps<A extends BalanceAccount> {
   accounts: A[]
   totals: BalanceTotals
   /** With any credit card the total splits into cash & bank, cards and net. */
   hasCards: boolean
+  /** Optional current-month investment portfolios shown inside the same card (Home). */
+  investments?: BalanceInvestments | null
   /** "Pay card" opens the transfer sheet (Transfers screen)… */
   onPay?: (account: A) => void
   /** …or links to it (Home, Summary: `/transfers?pay_card=<id>&month=`). */
@@ -66,6 +84,7 @@ export function AccountBalancesList<A extends BalanceAccount>({
   accounts,
   totals,
   hasCards,
+  investments,
   onPay,
   payTo,
   onSelect,
@@ -73,7 +92,13 @@ export function AccountBalancesList<A extends BalanceAccount>({
   className,
 }: AccountBalancesListProps<A>) {
   const t = useT()
-  if (!accounts.length && empty) return <>{empty}</>
+  const invItems = investments?.items ?? []
+  const hasInvestments = invItems.length > 0
+  if (!accounts.length && !hasInvestments && empty) return <>{empty}</>
+  const netWorth =
+    hasInvestments && investments?.total !== null && investments?.total !== undefined
+      ? totals.net_total + investments.total
+      : null
   return (
     <ul
       aria-label={t('accounts.balances')}
@@ -85,20 +110,57 @@ export function AccountBalancesList<A extends BalanceAccount>({
       {accounts.map((a) => (
         <AccountBalanceRow key={a.id} account={a} onPay={onPay} payTo={payTo} onSelect={onSelect} />
       ))}
+      {invItems.map((item) => (
+        <InvestmentBalanceRow key={item.key} item={item} />
+      ))}
       {hasCards ? (
         <>
           <TotalRow label={t('accounts.cashTotal')} value={totals.cash_total} />
           <TotalRow label={t('accounts.cardsTotal')} value={totals.cards_total} />
-          <TotalRow label={t('accounts.netTotal')} value={totals.net_total} strong />
+          <TotalRow label={t('accounts.netTotal')} value={totals.net_total} strong={!hasInvestments} />
         </>
       ) : accounts.length ? (
-        <TotalRow label={t('accounts.total')} value={totals.net_total} strong />
+        <TotalRow label={t('accounts.total')} value={totals.net_total} strong={!hasInvestments} />
+      ) : null}
+      {hasInvestments ? (
+        <>
+          <TotalRow label={t('accounts.investmentsTotal')} value={investments?.total ?? null} />
+          <TotalRow label={t('accounts.netWorth')} value={netWorth} strong />
+        </>
       ) : null}
     </ul>
   )
 }
 
-function TotalRow({ label, value, strong }: { label: string; value: number; strong?: boolean }) {
+function InvestmentBalanceRow({ item }: { item: BalanceInvestmentItem }) {
+  const lang = useLang()
+  const isCrypto = item.key === 'crypto'
+  return (
+    <li>
+      <Link to={item.to} className={cn(rowCls, interactive)}>
+        <IconTile icon={isCrypto ? Coins : TrendingUp} tone={isCrypto ? 'amber' : 'indigo'} />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[15px] leading-snug font-medium">{item.label}</span>
+          {item.pnl !== null ? (
+            <span
+              className={cn(
+                'mt-0.5 block truncate text-xs tabular-nums',
+                item.pnl >= 0 ? 'amount-pos' : 'amount-neg',
+              )}
+            >
+              {formatMoney(item.pnl, { signed: true })}
+              {item.pnlPct !== null ? ` (${formatPercent(item.pnlPct, lang, { signed: true })})` : ''}
+            </span>
+          ) : null}
+        </span>
+        <Money value={item.value} animate className="shrink-0 text-[15px] font-semibold" />
+        <ChevronRight aria-hidden className="-ml-1 size-4 shrink-0 text-muted-foreground/60" />
+      </Link>
+    </li>
+  )
+}
+
+function TotalRow({ label, value, strong }: { label: string; value: number | null; strong?: boolean }) {
   return (
     <li
       className={cn(
