@@ -121,7 +121,7 @@ def _plan(conn, uid: int, body: ReconcileIn):
             ReconcileAdjustmentOut(
                 account_id=m.to_id if m.to_id is not None else m.from_id,
                 account_name=name(m.to_id if m.to_id is not None else m.from_id),
-                kind="income" if m.to_id is not None else "expense",
+                kind="refund" if m.to_id is not None else "expense",
                 amount=m.cents / 100,
                 category_name=OTHER_CATEGORY,
             )
@@ -164,15 +164,14 @@ def apply(body: ReconcileIn, user: User, conn: DB):
                 (uid, m.from_id, m.to_id, m.cents / 100, day, TRANSFER_NOTE),
             )
         for m in adjustments:
+            cat = _other_category(conn, uid, "categories")
             if m.to_id is not None:
-                cat = _other_category(conn, uid, "income_categories")
                 conn.execute(
-                    "INSERT INTO income_entries (user_id, notes, amount, category_id, account_id, received_at) "
+                    "INSERT INTO expenses (user_id, notes, amount, category_id, account_id, spent_at) "
                     "VALUES (?, ?, ?, ?, ?, ?)",
                     (uid, BALANCING_NOTE, m.cents / 100, cat, m.to_id, day),
                 )
             else:
-                cat = _other_category(conn, uid, "categories")
                 conn.execute(
                     "INSERT INTO expenses (user_id, notes, amount, category_id, account_id, spent_at) "
                     "VALUES (?, ?, ?, ?, ?, ?)",

@@ -265,11 +265,11 @@ function PlanView({
           {plan.adjustments.map((a, i) => (
             <ListRow
               key={i}
-              title={t(a.kind === 'income' ? 'reconcile.incomeOn' : 'reconcile.expenseOn', {
+              title={t(a.kind === 'refund' ? 'reconcile.refundOn' : 'reconcile.expenseOn', {
                 name: a.account_name,
               })}
               subtitle={`${a.category_name} · ${plan.notes}`}
-              amount={a.kind === 'income' ? a.amount : -a.amount}
+              amount={a.kind === 'refund' ? a.amount : -a.amount}
               amountProps={{ tone: 'all', signed: true }}
             />
           ))}

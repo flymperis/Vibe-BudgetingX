@@ -58,7 +58,7 @@ class ReconcileAdjustmentOut(BaseModel):
 
     account_id: int
     account_name: str
-    kind: str  # "expense" (money missing) or "income" (money found)
+    kind: str  # "expense" (money missing, negative) or "refund" (money added, positive expense reversal)
     amount: float  # always positive
     category_name: str
 
@@ -68,7 +68,7 @@ class ReconcilePlanOut(BaseModel):
     accounts: list[ReconcileAccountOut]
     transfers: list[ReconcileTransferOut]
     adjustments: list[ReconcileAdjustmentOut]
-    notes: str  # description written on the adjustments ("balancing input")
+    notes: str  # description written on the adjustments ("Balancing input")
     transfer_notes: str
 
 

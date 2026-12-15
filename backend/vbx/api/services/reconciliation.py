@@ -4,9 +4,10 @@ The user types the real balance of some accounts and cards. Each account's
 difference (real - recorded) is first evened out with transfers between the
 entered accounts: money moves from accounts that have too much on record to
 those that have too little. Whatever the transfers cannot cover (the
-differences do not add up to zero) is booked on the "Other" category with the
-note "balancing input": an expense where money is missing, an income where
-there is more than recorded.
+differences do not add up to zero) is booked as an expense on the "Other"
+category with the note "Balancing input": a negative expense where money is
+missing, and a positive expense (refund/reversal) where there is more than
+recorded.
 
 All amounts are worked out in whole cents so the plan always lands exactly.
 """
@@ -15,7 +16,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-BALANCING_NOTE = "balancing input"
+BALANCING_NOTE = "Balancing input"
 TRANSFER_NOTE = "Month end reconciliation"
 OTHER_CATEGORY = "Other"
 
@@ -39,8 +40,9 @@ def plan_moves(diffs: dict[int, int], order: dict[int, int] | None = None) -> tu
     diffs: account id -> cents to add (target - recorded). Transfers pair the
     largest surplus with the largest shortfall first, which keeps the number
     of transfers small. `order` (id -> position) breaks ties so the plan is
-    the same every time. An adjustment with to_id is an income into that
-    account, one with from_id an expense out of it; cents are always > 0."""
+    the same every time. An adjustment with to_id is a positive expense
+    (refund/reversal) into that account, one with from_id a negative expense
+    out of it; cents are always > 0."""
     pos = order or {}
 
     def key(item):
@@ -64,7 +66,7 @@ def plan_moves(diffs: dict[int, int], order: dict[int, int] | None = None) -> tu
         if needs[j][1] == 0:
             j += 1
 
-    # Income into accounts still short, expenses out of those still over.
+    # Positive expense (refund/reversal) into accounts still short, negative expense out of those still over.
     adjustments = [Move(None, aid, c) for aid, c in needs if c > 0]
     adjustments += [Move(aid, None, c) for aid, c in extras if c > 0]
     return transfers, adjustments

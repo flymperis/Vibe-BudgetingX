@@ -1,7 +1,7 @@
 /** Strings of the month end reconciliation screen. Keys must exist in both objects (the compiler checks). */
 export const reconciliationEl = {
   'reconcile.intro':
-    'Γράψε τα πραγματικά υπόλοιπα των λογαριασμών και των καρτών σου. Η εφαρμογή κάνει μεταφορές ώστε να ταιριάξει το καθένα, και ό,τι διαφορά περισσέψει μπαίνει στην κατηγορία Other με περιγραφή «balancing input».',
+    'Γράψε τα πραγματικά υπόλοιπα των λογαριασμών και των καρτών σου. Η εφαρμογή κάνει μεταφορές ώστε να ταιριάξει το καθένα, και ό,τι διαφορά περισσέψει μπαίνει στα έξοδα (κατηγορία Other) με περιγραφή «Balancing input».',
   'reconcile.date': 'Υπόλοιπα στο τέλος της',
   'reconcile.accounts': 'Λογαριασμοί',
   'reconcile.cards': 'Κάρτες',
@@ -19,12 +19,12 @@ export const reconciliationEl = {
   'reconcile.transfers': 'Μεταφορές',
   'reconcile.adjustments': 'Balancing input (Other)',
   'reconcile.expenseOn': 'Έξοδο από {name}',
-  'reconcile.incomeOn': 'Έσοδο σε {name}',
+  'reconcile.refundOn': 'Επιστροφή εξόδου σε {name}',
   'reconcile.allMatch': 'Όλα συμφωνούν, δεν χρειάζεται τίποτα.',
   'reconcile.apply': 'Εφαρμογή',
   'reconcile.confirmTitle': 'Να γίνει η συμφωνία;',
   'reconcile.confirmBody':
-    '{transfers} μεταφορές και {adjustments} εγγραφές balancing input με ημερομηνία {date}.',
+    '{transfers} μεταφορές και {adjustments} εγγραφές Balancing input με ημερομηνία {date}.',
   'reconcile.applied': 'Η συμφωνία ολοκληρώθηκε.',
   'reconcile.nothingToDo': 'Όλα συμφωνούσαν ήδη.',
   'reconcile.empty': 'Δεν έχεις λογαριασμούς ακόμα.',
@@ -32,7 +32,7 @@ export const reconciliationEl = {
 
 export const reconciliationEn: Record<keyof typeof reconciliationEl, string> = {
   'reconcile.intro':
-    'Type the real balances of your accounts and cards. The app adds transfers so each one matches, and any difference left over is booked to the Other category as "balancing input".',
+    'Type the real balances of your accounts and cards. The app adds transfers so each one matches, and any difference left over is booked to expenses (Other category) as "Balancing input".',
   'reconcile.date': 'Balances at the end of',
   'reconcile.accounts': 'Accounts',
   'reconcile.cards': 'Cards',
@@ -50,11 +50,11 @@ export const reconciliationEn: Record<keyof typeof reconciliationEl, string> = {
   'reconcile.transfers': 'Transfers',
   'reconcile.adjustments': 'Balancing input (Other)',
   'reconcile.expenseOn': 'Expense from {name}',
-  'reconcile.incomeOn': 'Income into {name}',
+  'reconcile.refundOn': 'Expense refund into {name}',
   'reconcile.allMatch': 'Everything matches, nothing to do.',
   'reconcile.apply': 'Apply',
   'reconcile.confirmTitle': 'Reconcile now?',
-  'reconcile.confirmBody': '{transfers} transfers and {adjustments} balancing input entries dated {date}.',
+  'reconcile.confirmBody': '{transfers} transfers and {adjustments} Balancing input entries dated {date}.',
   'reconcile.applied': 'Balances reconciled.',
   'reconcile.nothingToDo': 'Everything already matched.',
   'reconcile.empty': 'You have no accounts yet.',

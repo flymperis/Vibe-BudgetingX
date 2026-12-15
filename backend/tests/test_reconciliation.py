@@ -23,10 +23,10 @@ def test_plan_leftover_shortfall_is_an_expense():
     assert adjustments == [Move(1, None, 7000)]  # from_id: expense out of account 1
 
 
-def test_plan_leftover_surplus_is_an_income():
+def test_plan_leftover_surplus_is_a_refund():
     transfers, adjustments = plan_moves({1: -1000, 2: 2500, 3: 0})
     assert transfers == [Move(1, 2, 1000)]
-    assert adjustments == [Move(None, 2, 1500)]  # to_id: income into account 2
+    assert adjustments == [Move(None, 2, 1500)]  # to_id: positive expense (refund/reversal) into account 2
 
 
 def test_plan_single_account_and_nothing_to_do():
@@ -82,7 +82,7 @@ def test_preview_does_not_write(app):
     assert plan["adjustments"] == [
         {"account_id": main, "account_name": "Main", "kind": "expense", "amount": 100.0, "category_name": "Other"}
     ]
-    assert plan["notes"] == "balancing input"
+    assert plan["notes"] == "Balancing input"
     conn = get_connection()
     try:
         assert conn.execute("SELECT COUNT(*) FROM expenses WHERE user_id = ?", (uid,)).fetchone()[0] == 0
@@ -126,8 +126,8 @@ def test_apply_moves_money_and_books_the_rest_on_other(app):
     finally:
         conn.close()
     assert [(r["amount"], r["notes"], r["name"], r["spent_at"][:10]) for r in rows] == [
-        (-50.0, "balancing input", "Other", DAY),
-        (-50.0, "balancing input", "Other", DAY),
+        (-50.0, "Balancing input", "Other", DAY),
+        (-50.0, "Balancing input", "Other", DAY),
     ]
     assert [(r["notes"], r["transferred_at"][:10]) for r in tr] == [("Month end reconciliation", DAY)]
 
@@ -136,24 +136,28 @@ def test_apply_moves_money_and_books_the_rest_on_other(app):
     assert (again["transfers"], again["adjustments"], again["message"]) == ([], [], "Everything already matches.")
 
 
-def test_apply_surplus_becomes_income_on_other(app):
-    api, uid, main, savings, card = _setup(app, "rec-income")
+def test_apply_surplus_becomes_positive_expense_on_other(app):
+    api, uid, main, savings, card = _setup(app, "rec-refund")
     body = {"date": DAY, "balances": [{"account_id": savings, "actual_balance": 512.34}]}
     out = api.post("/api/reconciliation/apply", json=body).json()
     assert out["adjustments"] == [
-        {"account_id": savings, "account_name": "Savings", "kind": "income", "amount": 12.34, "category_name": "Other"}
+        {"account_id": savings, "account_name": "Savings", "kind": "refund", "amount": 12.34, "category_name": "Other"}
     ]
     conn = get_connection()
     try:
+        income_count = conn.execute("SELECT COUNT(*) FROM income_entries WHERE user_id = ?", (uid,)).fetchone()[0]
         r = conn.execute(
-            "SELECT i.amount, i.notes, c.name FROM income_entries i JOIN income_categories c ON c.id = i.category_id "
-            "WHERE i.user_id = ?",
+            "SELECT e.amount, e.notes, c.name, e.spent_at FROM expenses e JOIN categories c ON c.id = e.category_id "
+            "WHERE e.user_id = ?",
             (uid,),
         ).fetchone()
     finally:
         conn.close()
-    assert (r["amount"], r["notes"], r["name"]) == (12.34, "balancing input", "Other")
+    assert income_count == 0
+    assert (r["amount"], r["notes"], r["name"], r["spent_at"][:10]) == (12.34, "Balancing input", "Other", DAY)
     assert _balances(api)[savings] == 512.34
+    again = api.post("/api/reconciliation/apply", json=body).json()
+    assert (again["transfers"], again["adjustments"], again["message"]) == ([], [], "Everything already matches.")
 
 
 def test_other_category_is_created_when_missing(app):

@@ -56,9 +56,10 @@ const plan: ReconcilePlan = {
   ],
   adjustments: [
     { account_id: 1, account_name: 'Main', kind: 'expense', amount: 50, category_name: 'Other' },
+    { account_id: 2, account_name: 'Savings', kind: 'refund', amount: 25, category_name: 'Other' },
     { account_id: 3, account_name: 'Visa', kind: 'expense', amount: 50, category_name: 'Other' },
   ],
-  notes: 'balancing input',
+  notes: 'Balancing input',
   transfer_notes: 'Month end reconciliation',
 }
 
@@ -104,6 +105,8 @@ describe('ReconciliationPage', () => {
     expect(within(transfers).getByText('Month end reconciliation')).toBeInTheDocument()
     const adjustments = screen.getByRole('list', { name: 'Balancing input (Other)' })
     expect(within(adjustments).getByText('Έξοδο από Visa')).toBeInTheDocument()
+    expect(within(adjustments).getByText('Επιστροφή εξόδου σε Savings')).toBeInTheDocument()
+    expect(within(adjustments).getAllByText('Other · Balancing input')).toHaveLength(3)
 
     await user.click(screen.getByRole('button', { name: 'Εφαρμογή' }))
     const dialog = await screen.findByRole('alertdialog')
