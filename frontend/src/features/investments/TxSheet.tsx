@@ -1,18 +1,23 @@
 import { Trash2 } from 'lucide-react'
 import { useMutationLock } from '@/hooks/useMutationLock'
-import { useId, useState, type ReactNode } from 'react'
+import { use, useId, useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { errorMessage } from '@/app/query-client'
-import { useToday } from '@/bootstrap/bootstrap'
+import { BootstrapContext, useToday } from '@/bootstrap/bootstrap'
+import { AccountAvatar } from '@/components/AccountAvatar'
+import { CategoryGlyph } from '@/components/CategoryIcon'
 import { ChipPicker } from '@/components/ChipPicker'
 import { useConfirm } from '@/components/confirm'
 import { DatePicker } from '@/components/DatePicker'
 import { FieldError, FieldLabel } from '@/components/FormField'
+import { Money } from '@/components/Money'
 import { ResponsiveSheet } from '@/components/ResponsiveSheet'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { useT } from '@/i18n'
+import { formatMoney } from '@/lib/money'
 import {
   fetchStockSearch,
   investmentKeys,
@@ -29,7 +34,9 @@ import {
   applyCryptoPick,
   applyStockPick,
   cryptoBody,
+  defaultInvestmentCategoryId,
   emptyTxForm,
+  investmentExpenseAmount,
   pickResolvedStock,
   shouldResolveSymbol,
   stockBody,
@@ -78,6 +85,7 @@ function Field({
 
 function TxForm({ kind, tx, onOpenChange }: TxSheetProps) {
   const t = useT()
+  const boot = use(BootstrapContext)
   const today = useToday()
   const uid = useId()
   const qc = useQueryClient()
@@ -85,17 +93,49 @@ function TxForm({ kind, tx, onOpenChange }: TxSheetProps) {
   const save = useSaveTransaction()
   const lock = useMutationLock(save)
   const remove = useDeleteTransaction()
-  const [form, setForm] = useState<TxFormState>(() => (tx ? txToForm(kind, tx) : emptyTxForm(kind, today)))
-  const set = <K extends keyof TxFormState>(key: K, value: TxFormState[K]) =>
+  const accounts = boot?.accounts ?? []
+  const categories = boot?.categories ?? []
+  const canRecordExpense = !tx && accounts.length > 0
+
+  const [form, setForm] = useState<TxFormState>(() => {
+    if (tx) return txToForm(kind, tx)
+    const base = emptyTxForm(kind, today)
+    if (!accounts.length) return base
+    return {
+      ...base,
+      recordExpense: true,
+      categoryId: defaultInvestmentCategoryId(categories),
+    }
+  })
+  const [accountTouched, setAccountTouched] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
+
+  const set = <K extends keyof TxFormState>(key: K, value: TxFormState[K]) => {
+    setProblem(null)
     setForm((f) => ({ ...f, [key]: value }))
+  }
+  const onVenueChange = (venue: string) => {
+    setProblem(null)
+    const matched =
+      !tx && !accountTouched && venue.trim()
+        ? accounts.find((a) => a.name.trim().toLowerCase() === venue.trim().toLowerCase())
+        : undefined
+    setForm((f) => ({ ...f, venue, ...(matched ? { accountId: matched.id } : {}) }))
+  }
+
   const isCrypto = kind === 'crypto'
   const cur = '€'
   const fid = (name: string) => `${uid}-${name}`
   const typeLabel = fid('type')
+  const expensePreview = canRecordExpense && form.recordExpense ? investmentExpenseAmount(form) : null
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
     if (save.isPending) return
+    if (canRecordExpense && form.recordExpense && form.accountId === null) {
+      setProblem(t('investments.chooseAccount'))
+      return
+    }
     const args =
       kind === 'crypto'
         ? ({ kind, id: tx?.id, body: cryptoBody(form) } as const)
@@ -245,7 +285,7 @@ function TxForm({ kind, tx, onOpenChange }: TxSheetProps) {
           <Input
             id={fid('venue')}
             value={form.venue}
-            onChange={(e) => set('venue', e.target.value)}
+            onChange={(e) => onVenueChange(e.target.value)}
             placeholder={isCrypto ? 'Binance' : 'Revolut'}
             autoComplete="off"
           />
@@ -264,7 +304,71 @@ function TxForm({ kind, tx, onOpenChange }: TxSheetProps) {
         placeholder={t('investments.notesPlaceholder')}
       />
 
-      <FieldError id={fid('error')}>{save.error ? errorMessage(save.error) : null}</FieldError>
+      {canRecordExpense ? (
+        <div className="mt-4 rounded-2xl border bg-card p-3.5 shadow-card">
+          <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3">
+            <span className="flex min-w-0 items-center gap-2">
+              <span className="text-[15px] font-medium">
+                {form.txType === 'sell' ? t('investments.recordRefund') : t('investments.recordExpense')}
+              </span>
+              {expensePreview !== null ? (
+                <Money value={expensePreview} signed tone="all" className="text-sm font-semibold" />
+              ) : null}
+            </span>
+            <Switch checked={form.recordExpense} onCheckedChange={(v) => set('recordExpense', v)} />
+          </label>
+          {form.recordExpense ? (
+            <>
+              <FieldLabel id={fid('account')} className="mt-2">
+                {form.txType === 'sell' ? t('investments.receivedInto') : t('investments.paidFrom')}
+              </FieldLabel>
+              <ChipPicker
+                labelledBy={fid('account')}
+                label={form.txType === 'sell' ? t('investments.receivedInto') : t('investments.paidFrom')}
+                wrap="always"
+                value={form.accountId}
+                onChange={(accountId) => {
+                  setAccountTouched(true)
+                  set('accountId', accountId)
+                }}
+                options={accounts.map((a) => ({
+                  value: a.id,
+                  icon: <AccountAvatar name={a.name} bank={a.bank} size="xs" />,
+                  label: (
+                    <span className="flex items-baseline gap-1.5">
+                      <span>{a.name}</span>
+                      <span className="text-[11px] tabular-nums opacity-75">
+                        {formatMoney(a.current_balance)}
+                      </span>
+                    </span>
+                  ),
+                }))}
+              />
+              {categories.length ? (
+                <>
+                  <FieldLabel id={fid('category')} className="mt-3">
+                    {t('common.category')}
+                  </FieldLabel>
+                  <ChipPicker
+                    labelledBy={fid('category')}
+                    label={t('common.category')}
+                    wrap="always"
+                    value={form.categoryId}
+                    onChange={(categoryId) => set('categoryId', categoryId)}
+                    options={categories.map((c) => ({
+                      value: c.id,
+                      label: c.name,
+                      icon: <CategoryGlyph name={c.name} />,
+                    }))}
+                  />
+                </>
+              ) : null}
+            </>
+          ) : null}
+        </div>
+      ) : null}
+
+      <FieldError id={fid('error')}>{problem ?? (save.error ? errorMessage(save.error) : null)}</FieldError>
 
       <div className="mt-5 flex flex-col gap-2 pb-1">
         <Button type="submit" size="block" disabled={save.isPending}>

@@ -29,6 +29,37 @@ export interface TxFormState {
   venue: string
   date: string
   notes: string
+  recordExpense: boolean
+  accountId: number | null
+  categoryId: number | null
+}
+
+/** Pick the user's "Investments" (or Greek equivalent) expense category, else the first one. */
+export function defaultInvestmentCategoryId(
+  categories: readonly { id: number; name: string }[],
+): number | null {
+  const match = categories.find((c) => {
+    const n = c.name.trim().toLowerCase()
+    return n === 'investments' || n === 'επενδύσεις' || n === 'επενδυσεις'
+  })
+  return match?.id ?? categories[0]?.id ?? null
+}
+
+/** Signed EUR amount that will be booked into expenses (negative on buy, positive refund on sell). */
+export function investmentExpenseAmount(
+  f: Pick<TxFormState, 'txType' | 'quantity' | 'price' | 'fee'>,
+): number | null {
+  const qty = parseAmountInput(f.quantity)
+  const price = parseAmountInput(f.price)
+  const fee = parseAmountInput(f.fee) ?? 0
+  if (qty === null || price === null || qty <= 0 || price < 0) return null
+  const absFee = Math.abs(fee)
+  if (f.txType === 'buy') {
+    const total = Math.round((qty * price + absFee) * 100) / 100
+    return total > 0 ? -total : null
+  }
+  const proceeds = Math.round(Math.max(0, qty * price - absFee) * 100) / 100
+  return proceeds > 0 ? proceeds : null
 }
 
 /** Old form defaults: buy, fee 0, today; stocks pre-fill broker "Freedom24". */
@@ -44,6 +75,9 @@ export function emptyTxForm(kind: AssetKind, today: string): TxFormState {
     venue: kind === 'stocks' ? 'Freedom24' : '',
     date: today,
     notes: '',
+    recordExpense: false,
+    accountId: null,
+    categoryId: null,
   }
 }
 
@@ -66,6 +100,9 @@ export function txToForm(kind: AssetKind, tx: CryptoTx | StockTx): TxFormState {
     fee: numberToInput(tx.fee),
     date: tx.transacted_at,
     notes: tx.notes ?? '',
+    recordExpense: false,
+    accountId: null,
+    categoryId: null,
   }
   if (kind === 'crypto') {
     const c = tx as CryptoTx
@@ -85,6 +122,13 @@ export function numberField(text: string): number | string {
   return value === null ? text.trim() : value
 }
 
+function expenseLinkFields(f: TxFormState): { account_id?: number; category_id?: number } {
+  if (!f.recordExpense || f.accountId === null) return {}
+  return f.categoryId !== null
+    ? { account_id: f.accountId, category_id: f.categoryId }
+    : { account_id: f.accountId }
+}
+
 export function cryptoBody(f: TxFormState): CryptoTxIn {
   return {
     coin_id: f.code.trim(),
@@ -97,6 +141,7 @@ export function cryptoBody(f: TxFormState): CryptoTxIn {
     exchange: f.venue.trim(),
     transacted_at: f.date,
     notes: f.notes.trim(),
+    ...expenseLinkFields(f),
   }
 }
 
@@ -112,6 +157,7 @@ export function stockBody(f: TxFormState): StockTxIn {
     broker: f.venue.trim(),
     transacted_at: f.date,
     notes: f.notes.trim(),
+    ...expenseLinkFields(f),
   }
 }
 

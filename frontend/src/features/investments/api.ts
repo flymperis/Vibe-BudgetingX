@@ -11,7 +11,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { api } from '@/api/client'
-import { createKeys, qk } from '@/api/keys'
+import { createKeys, invalidateMoney, qk } from '@/api/keys'
 import type { Schema } from '@/api/types'
 import { translate } from '@/i18n'
 
@@ -104,8 +104,9 @@ export function useSaveTransaction() {
         ? api.post<Schema<'CryptoTxSaved'> | Schema<'StockTxSaved'>>(`/investments/${kind}`, body)
         : api.put<Schema<'CryptoTxSaved'> | Schema<'StockTxSaved'>>(`/investments/${kind}/${id}`, body),
     meta: { toastErrors: false },
-    onSuccess: (_data, { id }) => {
+    onSuccess: (data, { id, body }) => {
       void invalidateInvestments(qc)
+      if (data.expense_recorded || body.account_id) void invalidateMoney(qc)
       toast.success(translate(id === undefined ? 'investments.txAdded' : 'common.saved'))
     },
   })

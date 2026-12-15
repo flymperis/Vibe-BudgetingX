@@ -84,7 +84,9 @@ def _stock(conn, tx_id: int, user_id: int) -> StockTxOut:
 
 @router.post("/stocks", response_model=StockTxSaved)
 def add_stock(body: StockTxIn, user: User, conn: DB):
-    fields = svc.parse_stock_form(body.model_dump())
+    raw = body.model_dump()
+    fields = svc.parse_stock_form(raw)
+    account_id, category_id = svc.parse_expense_link(conn, raw, user.id)
     cur = conn.execute(
         """
         INSERT INTO stock_transactions
@@ -94,9 +96,28 @@ def add_stock(body: StockTxIn, user: User, conn: DB):
         """,
         (user.id, *fields),
     )
+    symbol, ticker, _name, tx_type, quantity, price, fee, broker, transacted_at, notes = fields
+    label = f"{ticker} ({symbol})" if symbol != ticker else ticker
+    expense_recorded = svc.record_investment_expense(
+        conn,
+        user_id=user.id,
+        account_id=account_id,
+        category_id=category_id,
+        tx_type=tx_type,
+        label=label,
+        venue=broker,
+        quantity=quantity,
+        price=price,
+        fee=fee,
+        transacted_at=transacted_at,
+        notes=notes,
+    )
     conn.commit()
-    tx_type = fields[3]
-    return StockTxSaved(message=f"Stock {tx_type} recorded.", transaction=_stock(conn, int(cur.lastrowid), user.id))
+    return StockTxSaved(
+        message=f"Stock {tx_type} recorded.",
+        transaction=_stock(conn, int(cur.lastrowid), user.id),
+        expense_recorded=expense_recorded,
+    )
 
 
 @router.put("/stocks/{tx_id}", response_model=StockTxSaved)
@@ -139,7 +160,9 @@ def _crypto(conn, tx_id: int, user_id: int) -> CryptoTxOut:
 
 @router.post("/crypto", response_model=CryptoTxSaved)
 def add_crypto(body: CryptoTxIn, user: User, conn: DB):
-    fields = svc.parse_crypto_form(body.model_dump())
+    raw = body.model_dump()
+    fields = svc.parse_crypto_form(raw)
+    account_id, category_id = svc.parse_expense_link(conn, raw, user.id)
     cur = conn.execute(
         """
         INSERT INTO crypto_transactions
@@ -149,9 +172,27 @@ def add_crypto(body: CryptoTxIn, user: User, conn: DB):
         """,
         (user.id, *fields),
     )
+    _coin_id, coin_symbol, _name, tx_type, quantity, price, fee, exchange, transacted_at, notes = fields
+    expense_recorded = svc.record_investment_expense(
+        conn,
+        user_id=user.id,
+        account_id=account_id,
+        category_id=category_id,
+        tx_type=tx_type,
+        label=coin_symbol,
+        venue=exchange,
+        quantity=quantity,
+        price=price,
+        fee=fee,
+        transacted_at=transacted_at,
+        notes=notes,
+    )
     conn.commit()
-    tx_type = fields[3]
-    return CryptoTxSaved(message=f"Crypto {tx_type} recorded.", transaction=_crypto(conn, int(cur.lastrowid), user.id))
+    return CryptoTxSaved(
+        message=f"Crypto {tx_type} recorded.",
+        transaction=_crypto(conn, int(cur.lastrowid), user.id),
+        expense_recorded=expense_recorded,
+    )
 
 
 @router.put("/crypto/{tx_id}", response_model=CryptoTxSaved)

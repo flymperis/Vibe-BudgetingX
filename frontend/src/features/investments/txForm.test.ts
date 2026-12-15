@@ -3,7 +3,9 @@ import {
   applyCryptoPick,
   applyStockPick,
   cryptoBody,
+  defaultInvestmentCategoryId,
   emptyTxForm,
+  investmentExpenseAmount,
   numberField,
   numberToInput,
   pickResolvedStock,
@@ -83,6 +85,28 @@ describe('bodies', () => {
       transacted_at: '2026-11-10',
       notes: 'first',
     })
+  })
+  it('includes account_id and category_id only when recording an expense', () => {
+    expect(
+      stockBody({
+        ...f,
+        code: 'VUAA.DE',
+        symbol: 'VUAA',
+        name: 'Vanguard',
+        venue: 'Revolut',
+        recordExpense: true,
+        accountId: 6,
+        categoryId: 16,
+      }),
+    ).toMatchObject({ account_id: 6, category_id: 16 })
+    expect(
+      defaultInvestmentCategoryId([
+        { id: 1, name: 'Food' },
+        { id: 16, name: 'Investments' },
+      ]),
+    ).toBe(16)
+    expect(investmentExpenseAmount({ txType: 'buy', quantity: '2', price: '125,5', fee: '1' })).toBe(-252)
+    expect(investmentExpenseAmount({ txType: 'sell', quantity: '2', price: '125,5', fee: '1' })).toBe(250)
   })
 })
 

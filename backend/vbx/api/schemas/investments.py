@@ -24,6 +24,8 @@ class StockTxIn(BaseModel):
     broker: str | None = ""
     transacted_at: str | None = ""
     notes: str | None = ""
+    account_id: int | str | None = None
+    category_id: int | str | None = None
 
 
 class CryptoTxIn(BaseModel):
@@ -39,6 +41,8 @@ class CryptoTxIn(BaseModel):
     exchange: str | None = ""
     transacted_at: str | None = ""
     notes: str | None = ""
+    account_id: int | str | None = None
+    category_id: int | str | None = None
 
 
 class StockTxOut(BaseModel):
@@ -74,11 +78,13 @@ class CryptoTxOut(BaseModel):
 class StockTxSaved(BaseModel):
     message: str  # old flash: "Stock buy recorded." / "Transaction updated."
     transaction: StockTxOut
+    expense_recorded: bool = False
 
 
 class CryptoTxSaved(BaseModel):
     message: str  # old flash: "Crypto sell recorded." / "Transaction updated."
     transaction: CryptoTxOut
+    expense_recorded: bool = False
 
 
 class _HoldingPrices(BaseModel):

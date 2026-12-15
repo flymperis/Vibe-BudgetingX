@@ -2046,6 +2046,10 @@ export interface components {
              * @default
              */
             notes: string | null;
+            /** Account Id */
+            account_id?: number | string | null;
+            /** Category Id */
+            category_id?: number | string | null;
         };
         /** CryptoTxOut */
         CryptoTxOut: {
@@ -2079,6 +2083,11 @@ export interface components {
             /** Message */
             message: string;
             transaction: components["schemas"]["CryptoTxOut"];
+            /**
+             * Expense Recorded
+             * @default false
+             */
+            expense_recorded?: boolean;
         };
         /**
          * DefaultAccountIn
@@ -3156,6 +3165,10 @@ export interface components {
              * @default
              */
             notes: string | null;
+            /** Account Id */
+            account_id?: number | string | null;
+            /** Category Id */
+            category_id?: number | string | null;
         };
         /** StockTxOut */
         StockTxOut: {
@@ -3189,6 +3202,11 @@ export interface components {
             /** Message */
             message: string;
             transaction: components["schemas"]["StockTxOut"];
+            /**
+             * Expense Recorded
+             * @default false
+             */
+            expense_recorded?: boolean;
         };
         /** SuggestionOut */
         SuggestionOut: {
@@ -3419,6 +3437,10 @@ export interface components {
              * @default
              */
             notes: string | null;
+            /** Account Id */
+            account_id?: number | string | null;
+            /** Category Id */
+            category_id?: number | string | null;
         };
         /** TransferListOut */
         TransferListOut: {

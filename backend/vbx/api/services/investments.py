@@ -20,7 +20,14 @@ from urllib.request import Request, urlopen
 
 from vbx.core import config, prices
 from vbx.core.finance import compute_crypto_holdings, compute_stock_holdings
-from vbx.core.helpers import coerce_txn_day, normalize_txn_day_from_form
+from vbx.core.helpers import (
+    _user_owns_account,
+    _user_owns_category,
+    coerce_txn_day,
+    normalize_txn_day_from_form,
+)
+
+DEFAULT_INVESTMENT_CATEGORY = "Investments"
 
 from ..errors import ApiError
 
@@ -86,6 +93,89 @@ def parse_crypto_form(body: dict) -> tuple:
         raise ApiError(400, "Invalid transaction type.")
     quantity, price, fee = _amounts(body)
     return coin_id, coin_symbol, coin_name, tx_type, quantity, price, fee, exchange, transacted_at, notes
+
+
+def _default_investment_category(conn, user_id: int) -> int:
+    """The user's "Investments" expense category (case-insensitive), created if missing."""
+    row = conn.execute(
+        "SELECT id FROM categories WHERE user_id = ? AND lower(name) = lower(?) ORDER BY id LIMIT 1",
+        (user_id, DEFAULT_INVESTMENT_CATEGORY),
+    ).fetchone()
+    if row:
+        return int(row["id"])
+    cur = conn.execute(
+        "INSERT INTO categories (user_id, name) VALUES (?, ?)",
+        (user_id, DEFAULT_INVESTMENT_CATEGORY),
+    )
+    return int(cur.lastrowid)
+
+
+def parse_expense_link(conn, body: dict, user_id: int) -> tuple[int | None, int | None]:
+    """Validate optional account_id (+ optional category_id) for booking an
+    investment purchase/sale into the expenses ledger. Returns (None, None)
+    when account_id is absent or blank."""
+    account_raw = _field(body, "account_id")
+    if not account_raw:
+        return None, None
+    try:
+        account_id = int(account_raw)
+    except ValueError:
+        raise ApiError(400, "Invalid account.") from None
+    if not _user_owns_account(conn, account_id, user_id):
+        raise ApiError(400, "Invalid account.")
+
+    category_raw = _field(body, "category_id")
+    if category_raw:
+        try:
+            category_id = int(category_raw)
+        except ValueError:
+            raise ApiError(400, "Invalid category.") from None
+        if not _user_owns_category(conn, category_id, user_id, expense=True):
+            raise ApiError(400, "Invalid category.")
+        return account_id, category_id
+
+    return account_id, _default_investment_category(conn, user_id)
+
+
+def record_investment_expense(
+    conn,
+    *,
+    user_id: int,
+    account_id: int | None,
+    category_id: int | None,
+    tx_type: str,
+    label: str,
+    venue: str,
+    quantity: float,
+    price: float,
+    fee: float,
+    transacted_at: str,
+    notes: str,
+) -> bool:
+    """Insert a signed expense row matching an investment buy (negative) or sell
+    (positive refund/reversal). Returns True when a row was inserted."""
+    if account_id is None or category_id is None:
+        return False
+    if tx_type == "buy":
+        amount = -round(quantity * price + fee, 2)
+    else:
+        proceeds = max(0.0, quantity * price - fee)
+        amount = round(proceeds, 2)
+    if amount == 0:
+        return False
+    verb = "Buy" if tx_type == "buy" else "Sell"
+    summary = f"{verb} {label}"
+    if venue:
+        summary = f"{summary} · {venue}"
+    expense_notes = f"{summary} — {notes}" if notes else summary
+    conn.execute(
+        """
+        INSERT INTO expenses (user_id, notes, amount, category_id, account_id, spent_at)
+        VALUES (?, ?, ?, ?, ?, ?)
+        """,
+        (user_id, expense_notes, amount, category_id, account_id, transacted_at),
+    )
+    return True
 
 
 STOCK_TX_SELECT = """

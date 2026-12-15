@@ -37,6 +37,74 @@ def _row(table, tx_id):
     return row
 
 
+def test_investment_with_account_records_expense_and_updates_balance(client, app):
+    api = register_and_login(client, "inv-expense-link")
+    account_id, _ = _first_ids("inv-expense-link")
+
+    # Buy stock funded from account -> negative expense in auto-resolved Investments category.
+    resp = api.post(
+        "/api/investments/stocks",
+        json={
+            "symbol": "VUAA.DE",
+            "ticker": "VUAA",
+            "instrument_name": "Vanguard S&P 500",
+            "tx_type": "buy",
+            "quantity": "2",
+            "price_per_unit": "125.50",
+            "fee": "1.00",
+            "broker": "Revolut",
+            "transacted_at": "2026-12-15",
+            "notes": "monthly dca",
+            "account_id": account_id,
+        },
+    )
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["expense_recorded"] is True
+
+    # Sell crypto into account -> positive expense (refund/reversal).
+    resp2 = api.post(
+        "/api/investments/crypto",
+        json={
+            "coin_id": "bitcoin",
+            "coin_symbol": "BTC",
+            "coin_name": "Bitcoin",
+            "tx_type": "sell",
+            "quantity": "0.01",
+            "price_per_unit": "50000",
+            "fee": "2.50",
+            "exchange": "Binance",
+            "transacted_at": "2026-12-15",
+            "notes": "",
+            "account_id": account_id,
+        },
+    )
+    assert resp2.status_code == 200, resp2.text
+    assert resp2.json()["expense_recorded"] is True
+
+    conn = get_connection()
+    try:
+        rows = conn.execute(
+            "SELECT e.amount, e.notes, e.account_id, c.name, e.spent_at "
+            "FROM expenses e JOIN categories c ON c.id = e.category_id "
+            "WHERE e.user_id = ? ORDER BY e.id",
+            (user_id("inv-expense-link"),),
+        ).fetchall()
+    finally:
+        conn.close()
+    assert [(r["amount"], r["notes"], r["account_id"], r["name"], r["spent_at"][:10]) for r in rows] == [
+        (-252.0, "Buy VUAA (VUAA.DE) · Revolut — monthly dca", account_id, "Investments", "2026-12-15"),
+        (497.5, "Sell BTC · Binance", account_id, "Investments", "2026-12-15"),
+    ]
+
+    # Foreign account is rejected and saves neither investment nor expense.
+    other = register_and_login(TestClient(app), "inv-expense-other")
+    other_acc, _ = _first_ids("inv-expense-other")
+    bad = api.post("/api/investments/stocks", json={**STOCK, "account_id": other_acc})
+    assert bad.status_code == 400
+    assert bad.json()["detail"] == "Invalid account."
+    assert other.get("/api/investments?live=false").status_code == 200
+
+
 def test_stock_add_edit_delete(client):
     api = register_and_login(client, "stocktester")
     resp = api.post("/api/investments/stocks", json=STOCK)

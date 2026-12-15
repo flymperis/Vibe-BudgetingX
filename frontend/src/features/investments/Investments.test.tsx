@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setCsrfToken } from '@/api/client'
+import { BootstrapContext, type Bootstrap } from '@/bootstrap/bootstrap'
 import { ConfirmProvider } from '@/components/ConfirmProvider'
 import type { Investments } from './api'
 import CryptoPage from './CryptoPage'
@@ -108,7 +109,7 @@ function serve(data: Investments, write?: (c: Call) => Response | undefined) {
   return calls
 }
 
-function renderScreen(path = '/investments/crypto') {
+function renderScreen(path = '/investments/crypto', boot: Bootstrap | null = null) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
   const router = createMemoryRouter(
     [
@@ -123,11 +124,14 @@ function renderScreen(path = '/investments/crypto') {
     ],
     { initialEntries: [path] },
   )
+  const content = (
+    <ConfirmProvider>
+      <RouterProvider router={router} />
+    </ConfirmProvider>
+  )
   render(
     <QueryClientProvider client={qc}>
-      <ConfirmProvider>
-        <RouterProvider router={router} />
-      </ConfirmProvider>
+      {boot ? <BootstrapContext value={boot}>{content}</BootstrapContext> : content}
     </QueryClientProvider>,
   )
   return { qc, router }
@@ -255,6 +259,78 @@ describe('Investments screen', () => {
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByLabelText('Τιμή μετοχής (€)')).toBeInTheDocument()
     expect(within(dialog).getByLabelText('Προμήθεια (€)')).toBeInTheDocument()
+  })
+
+  it('records a linked expense from the chosen bank account with Investments category', async () => {
+    const boot = {
+      user: { id: 1, username: 'tester' },
+      today: '2026-12-15',
+      month: '2026-12',
+      accounts: [
+        {
+          id: 3,
+          name: 'AlphaBank',
+          account_type: 'bank',
+          is_credit_card: false,
+          opening_balance: 0,
+          current_balance: 1000,
+          bank: null,
+        },
+        {
+          id: 6,
+          name: 'Revolut',
+          account_type: 'bank',
+          is_credit_card: false,
+          opening_balance: 0,
+          current_balance: 400,
+          bank: null,
+        },
+      ],
+      balance_totals: { cash_total: 1400, cards_total: 0, net_total: 1400 },
+      categories: [
+        { id: 10, name: 'Food' },
+        { id: 16, name: 'Investments' },
+      ],
+      income_categories: [],
+      tag_names: [],
+      recent_tags: [],
+      budget_enabled: false,
+    } as unknown as Bootstrap
+
+    const calls = serve(payload(), () =>
+      json(200, { message: 'ok', transaction: {}, expense_recorded: true }),
+    )
+    const user = userEvent.setup()
+    renderScreen('/investments/stocks', boot)
+
+    await user.click((await screen.findAllByRole('button', { name: 'Νέα συναλλαγή' }))[0])
+    const dialog = await screen.findByRole('dialog')
+    await user.type(within(dialog).getByLabelText('Σύμβολο'), 'VUAA.DE')
+    await user.type(within(dialog).getByLabelText('Ticker'), 'VUAA')
+    await user.type(within(dialog).getByLabelText('Όνομα'), 'Vanguard S&P 500')
+    await user.type(within(dialog).getByLabelText('Μετοχές'), '2')
+    await user.type(within(dialog).getByLabelText('Τιμή μετοχής (€)'), '125,5')
+
+    // Live expense preview appears, and submitting without picking a bank asks for one.
+    expect(within(dialog).getByText('-251,00 €')).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Νέα συναλλαγή' }))
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('Διάλεξε λογαριασμό')
+    expect(calls.some((c) => c.method === 'POST')).toBe(false)
+
+    // Pick Revolut and submit (Investments category is pre-selected).
+    await user.click(within(dialog).getByRole('radio', { name: /Revolut/ }))
+    await user.click(within(dialog).getByRole('button', { name: 'Νέα συναλλαγή' }))
+    await waitFor(() => expect(calls.some((c) => c.method === 'POST')).toBe(true))
+    const post = calls.find((c) => c.method === 'POST')!
+    expect(post.path).toBe('/api/investments/stocks')
+    expect(post.body).toMatchObject({
+      symbol: 'VUAA.DE',
+      ticker: 'VUAA',
+      quantity: 2,
+      price_per_unit: 125.5,
+      account_id: 6,
+      category_id: 16,
+    })
   })
 
   it('edits and deletes a transaction (with confirmation)', async () => {

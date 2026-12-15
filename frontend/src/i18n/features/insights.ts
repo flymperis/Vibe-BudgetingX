@@ -56,6 +56,11 @@ export const insightsEl = {
   'investments.broker': 'Broker',
   'investments.date': 'Ημερομηνία',
   'investments.notesPlaceholder': 'Σημειώσεις (προαιρετικά)',
+  'investments.recordExpense': 'Καταχώριση και στα έξοδα',
+  'investments.recordRefund': 'Καταχώριση επιστροφής στα έξοδα',
+  'investments.paidFrom': 'Από λογαριασμό',
+  'investments.receivedInto': 'Σε λογαριασμό',
+  'investments.chooseAccount': 'Διάλεξε λογαριασμό ή απενεργοποίησε την καταχώριση στα έξοδα.',
   // Reports
   'reports.previousYear': 'Προηγούμενο έτος',
   'reports.nextYear': 'Επόμενο έτος',
@@ -190,6 +195,11 @@ export const insightsEn: Record<keyof typeof insightsEl, string> = {
   'investments.broker': 'Broker',
   'investments.date': 'Date',
   'investments.notesPlaceholder': 'Notes (optional)',
+  'investments.recordExpense': 'Also record as expense',
+  'investments.recordRefund': 'Also record refund in expenses',
+  'investments.paidFrom': 'From account',
+  'investments.receivedInto': 'Into account',
+  'investments.chooseAccount': 'Choose an account or turn off expense recording.',
   // Reports
   'reports.previousYear': 'Previous year',
   'reports.nextYear': 'Next year',
