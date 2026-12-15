@@ -1,4 +1,4 @@
-import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 
 export interface ChipOption<T extends string | number> {
@@ -19,12 +19,29 @@ export interface ChipPickerProps<T extends string | number> {
   labelledBy?: string
   /** Let the row scroll to the screen edges inside padded containers. */
   bleed?: boolean
+  /**
+   * When to wrap chips onto multiple lines instead of scrolling horizontally:
+   * - 'desktop' (default): wraps at md+ so mouse users see every option; scrolls on mobile.
+   * - 'always': wraps on all viewports.
+   * - 'never': single horizontally scrollable row everywhere.
+   */
+  wrap?: 'desktop' | 'always' | 'never'
   className?: string
 }
 
+function fadeMask(canLeft: boolean, canRight: boolean): CSSProperties | undefined {
+  if (!canLeft && !canRight) return undefined
+  const left = canLeft ? 'transparent 0, black 20px' : 'black 0'
+  const right = canRight ? 'black calc(100% - 20px), transparent 100%' : 'black 100%'
+  const image = `linear-gradient(to right, ${left}, ${right})`
+  return { maskImage: image, WebkitMaskImage: image }
+}
+
 /**
- * Single-select chips in one horizontally scrollable row (category, account,
- * day pickers). Keyboard: arrows move and select, like a radio group.
+ * Single-select chips (category, account, day pickers). Wraps onto multiple
+ * rows on desktop by default so options are never hidden behind a scrollbar;
+ * when horizontally scrollable, supports vertical mouse-wheel scrolling and
+ * edge fade cues. Keyboard: arrows move and select, like a radio group.
  */
 export function ChipPicker<T extends string | number>({
   options,
@@ -33,16 +50,55 @@ export function ChipPicker<T extends string | number>({
   label,
   labelledBy,
   bleed = false,
+  wrap = 'desktop',
   className,
 }: ChipPickerProps<T>) {
   const rowRef = useRef<HTMLDivElement>(null)
   const selectedIndex = options.findIndex((o) => o.value === value)
+  const [overflow, setOverflow] = useState({ left: false, right: false })
 
   // Keep the selected chip visible (e.g. when a form opens with a value preset).
   useEffect(() => {
     const el = rowRef.current?.querySelector<HTMLElement>('[aria-checked="true"]')
     el?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
   }, [value])
+
+  // Track horizontal overflow for edge-fade cues and translate vertical mouse
+  // wheel scrolling into horizontal scrolling whenever the strip overflows.
+  useEffect(() => {
+    const el = rowRef.current
+    if (!el || wrap === 'always') return
+
+    const update = () => {
+      const hasOverflow = el.scrollWidth > el.clientWidth + 1
+      const left = hasOverflow && el.scrollLeft > 1
+      const right = hasOverflow && el.scrollLeft + el.clientWidth < el.scrollWidth - 1
+      setOverflow((prev) => (prev.left === left && prev.right === right ? prev : { left, right }))
+    }
+
+    const onWheel = (e: WheelEvent) => {
+      if (e.ctrlKey || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return
+      if (el.scrollWidth <= el.clientWidth + 1) return
+      const canRight = el.scrollLeft + el.clientWidth < el.scrollWidth - 1
+      const canLeft = el.scrollLeft > 1
+      if ((e.deltaY > 0 && canRight) || (e.deltaY < 0 && canLeft)) {
+        e.preventDefault()
+        el.scrollLeft += e.deltaY
+      }
+    }
+
+    const raf = requestAnimationFrame(update)
+    el.addEventListener('scroll', update, { passive: true })
+    el.addEventListener('wheel', onWheel, { passive: false })
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(update) : null
+    ro?.observe(el)
+    return () => {
+      cancelAnimationFrame(raf)
+      el.removeEventListener('scroll', update)
+      el.removeEventListener('wheel', onWheel)
+      ro?.disconnect()
+    }
+  }, [wrap, options.length])
 
   const focusAndPick = (index: number) => {
     const enabled = options.map((o, i) => (o.disabled ? -1 : i)).filter((i) => i >= 0)
@@ -68,16 +124,25 @@ export function ChipPicker<T extends string | number>({
     }
   }
 
+  const maskStyle = wrap === 'always' ? undefined : fadeMask(overflow.left, overflow.right)
+
   return (
     <div
       ref={rowRef}
       role="radiogroup"
+      data-vaul-no-drag
       aria-label={labelledBy ? undefined : label}
       aria-labelledby={labelledBy}
       onKeyDown={onKeyDown}
+      style={maskStyle}
       className={cn(
-        'no-scrollbar flex gap-2 overflow-x-auto py-0.5',
-        bleed && '-mx-[18px] scroll-px-[18px] px-[18px]',
+        'flex gap-2 py-0.5',
+        wrap === 'always'
+          ? 'flex-wrap'
+          : wrap === 'desktop'
+            ? 'no-scrollbar overflow-x-auto md:flex-wrap md:overflow-x-visible'
+            : 'no-scrollbar overflow-x-auto',
+        wrap !== 'always' && bleed && '-mx-[18px] scroll-px-[18px] px-[18px]',
         className,
       )}
     >

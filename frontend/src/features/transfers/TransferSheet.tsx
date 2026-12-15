@@ -75,6 +75,7 @@ export function TransferSheet({ open, onOpenChange, accounts, defaults, payingCa
     <ResponsiveSheet
       open={open}
       onOpenChange={onOpenChange}
+      size="lg"
       title={payingCard ? t('transfers.payTitle', { name: payingCard }) : t('transfers.newTitle')}
       footer={
         <Button size="block" onClick={save} disabled={same || create.isPending}>
@@ -88,7 +89,7 @@ export function TransferSheet({ open, onOpenChange, accounts, defaults, payingCa
       <ChipPicker
         labelledBy={ids.from}
         label={t('transfers.from')}
-        bleed={!isDesktop}
+        wrap="always"
         value={form.fromId}
         onChange={(fromId) => set({ fromId })}
         options={options}
@@ -110,7 +111,7 @@ export function TransferSheet({ open, onOpenChange, accounts, defaults, payingCa
       <ChipPicker
         labelledBy={ids.to}
         label={t('transfers.to')}
-        bleed={!isDesktop}
+        wrap="always"
         value={form.toId}
         onChange={(toId) => set({ toId })}
         options={options}

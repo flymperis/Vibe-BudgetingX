@@ -40,13 +40,52 @@ describe('ChipPicker', () => {
   it('is a radio group with click and arrow-key selection', async () => {
     const user = userEvent.setup()
     renderWithProviders(<Chips />)
-    expect(screen.getByRole('radiogroup', { name: 'Λογαριασμός' })).toBeInTheDocument()
+    const group = screen.getByRole('radiogroup', { name: 'Λογαριασμός' })
+    expect(group).toBeInTheDocument()
+    expect(group).toHaveAttribute('data-vaul-no-drag')
+    expect(group.className).toContain('md:flex-wrap')
     expect(screen.getByRole('radio', { name: 'Revolut' })).toHaveAttribute('aria-checked', 'true')
     await user.click(screen.getByRole('radio', { name: 'Alpha' }))
     expect(screen.getByRole('radio', { name: 'Alpha' })).toHaveAttribute('aria-checked', 'true')
     await user.keyboard('{ArrowRight}')
     expect(screen.getByRole('radio', { name: 'Revolut' })).toHaveAttribute('aria-checked', 'true')
     expect(screen.getByRole('radio', { name: 'Revolut' })).toHaveFocus()
+  })
+
+  it('supports always-wrapped and single-row wheel-scrollable modes', () => {
+    const { rerender } = renderWithProviders(
+      <ChipPicker
+        label="Από"
+        wrap="always"
+        value="a"
+        onChange={() => {}}
+        options={[
+          { value: 'a', label: 'AlphaBank' },
+          { value: 'b', label: 'Ticket Restaurant' },
+        ]}
+      />,
+    )
+    expect(screen.getByRole('radiogroup', { name: 'Από' }).className).toContain('flex-wrap')
+
+    rerender(
+      <ChipPicker
+        label="Από"
+        wrap="never"
+        value="a"
+        onChange={() => {}}
+        options={[
+          { value: 'a', label: 'AlphaBank' },
+          { value: 'b', label: 'Ticket Restaurant' },
+        ]}
+      />,
+    )
+    const strip = screen.getByRole('radiogroup', { name: 'Από' })
+    expect(strip.className).not.toContain('flex-wrap')
+    Object.defineProperty(strip, 'scrollWidth', { configurable: true, value: 600 })
+    Object.defineProperty(strip, 'clientWidth', { configurable: true, value: 200 })
+    strip.scrollLeft = 0
+    strip.dispatchEvent(new WheelEvent('wheel', { deltaY: 80, cancelable: true }))
+    expect(strip.scrollLeft).toBe(80)
   })
 })
 

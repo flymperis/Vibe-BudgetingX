@@ -66,6 +66,7 @@ export function DayPicker({
       <ChipPicker
         labelledBy={labelledBy}
         label={t('common.day')}
+        wrap="never"
         value={value}
         onChange={onChange}
         options={options}
