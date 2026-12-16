@@ -217,3 +217,40 @@ def test_edit_changes_every_field(client):
     resp = api.put(f"/api/expenses/{created['id']}", json={"notes": "c", "amount": "9"})
     assert resp.status_code == 400
     assert _row(created["id"])["notes"] == "b"
+
+
+def test_filter_by_account_and_accent_insensitive_search(client):
+    api, cat, acc = _setup(client, "exp-search")
+    uid = user_id("exp-search")
+    conn = get_connection()
+    conn.execute("INSERT INTO accounts (user_id, name, opening_balance) VALUES (?, 'Revolut', 0)", (uid,))
+    conn.commit()
+    rev = conn.execute("SELECT id FROM accounts WHERE user_id = ? AND name = 'Revolut'", (uid,)).fetchone()["id"]
+    conn.close()
+
+    api.post("/api/expenses", json={"notes": "Σούπερ μάρκετ Σκλαβενίτης", "amount": "-42.50", "category_id": cat, "account_id": rev, "spent_at": "2026-12-10"})
+    api.post("/api/expenses", json={"notes": "Wolt delivery", "amount": "-15.00", "category_id": cat, "account_id": rev, "spent_at": "2026-12-11"})
+    api.post("/api/expenses", json={"notes": "Καφές", "amount": "-3.50", "category_id": cat, "account_id": acc, "spent_at": "2026-12-12"})
+
+    by_acc = api.get("/api/expenses", params={"month": "2026-12", "account_id": rev}).json()
+    assert by_acc["account_id"] == rev
+    assert by_acc["total"] == 2
+    assert by_acc["filtered_total"] == -57.5
+
+    # Greek search without accents matches accented text
+    by_q = api.get("/api/expenses", params={"month": "2026-12", "q": "σουπερ"}).json()
+    assert by_q["q"] == "σουπερ"
+    assert by_q["total"] == 1
+    assert by_q["filtered_total"] == -42.5
+    assert by_q["items"][0]["notes"] == "Σούπερ μάρκετ Σκλαβενίτης"
+
+    # Combined account + search
+    both = api.get("/api/expenses", params={"month": "2026-12", "account_id": acc, "q": "καφες"}).json()
+    assert both["total"] == 1
+    assert both["filtered_total"] == -3.5
+
+    # Unknown account_id is ignored (all accounts returned)
+    unknown = api.get("/api/expenses", params={"month": "2026-12", "account_id": 999999}).json()
+    assert unknown["account_id"] is None
+    assert unknown["total"] == 3
+    assert unknown["filtered_total"] == -61.0

@@ -90,6 +90,12 @@ export const insightsEl = {
   'reports.bank': 'Τράπεζα',
   'reports.crypto': 'Crypto',
   'reports.stocks': 'Μετοχές',
+  'reports.netWorth': 'Συνολική αξία',
+  'reports.netWorthSub': 'Όλοι οι λογαριασμοί + επενδύσεις',
+  'reports.netWorthTitle': 'Συνολική αξία (Net Worth) μέσα στο {year}',
+  'reports.netWorthHint':
+    'Άθροισμα τραπεζικών λογαριασμών, μετοχών/ETFs και crypto σε ευρώ στο τέλος κάθε μήνα. Ο τρέχων μήνας φτάνει μέχρι σήμερα. Άγγιξε ένα σημείο για ανάλυση και μεταβολή (Δ).',
+  'reports.netWorthCaption': 'Συνολική αξία (Net Worth) ανά μήνα για το {year}',
   'reports.notSummed':
     'Εμφανίζονται ξεχωριστά: υπόλοιπο τράπεζας και επενδύσεις των οποίων η αξία αγοράς μεταβάλλεται καθημερινά.',
   'reports.bankBalanceTitle': 'Υπόλοιπο τράπεζας μέσα στο {year}',
@@ -229,6 +235,12 @@ export const insightsEn: Record<keyof typeof insightsEl, string> = {
   'reports.bank': 'Bank',
   'reports.crypto': 'Crypto',
   'reports.stocks': 'Stocks',
+  'reports.netWorth': 'Net worth',
+  'reports.netWorthSub': 'All accounts + investments',
+  'reports.netWorthTitle': 'Net worth through {year}',
+  'reports.netWorthHint':
+    'Combined value of all bank accounts, stocks/ETFs and crypto in EUR at each month-end. The current month runs through today. Tap a point for the breakdown and change (Δ).',
+  'reports.netWorthCaption': 'Net worth by month for {year}',
   'reports.notSummed': 'Shown separately: bank cash and investments whose market value fluctuates daily.',
   'reports.bankBalanceTitle': 'Bank balance through {year}',
   'reports.bankBalanceHint':

@@ -2170,6 +2170,18 @@ export interface components {
             month: string | null;
             /** Category Id */
             category_id: number | null;
+            /** Account Id */
+            account_id?: number | null;
+            /**
+             * Q
+             * @default
+             */
+            q?: string;
+            /**
+             * Filtered Total
+             * @default 0
+             */
+            filtered_total?: number;
         };
         /** ExpenseOut */
         ExpenseOut: {
@@ -2407,6 +2419,18 @@ export interface components {
             month: string | null;
             /** Category Id */
             category_id: number | null;
+            /** Account Id */
+            account_id?: number | null;
+            /**
+             * Q
+             * @default
+             */
+            q?: string;
+            /**
+             * Filtered Total
+             * @default 0
+             */
+            filtered_total?: number;
         };
         /** IncomeOut */
         IncomeOut: {
@@ -2616,6 +2640,25 @@ export interface components {
             /** Message */
             message?: string | null;
         };
+        /** NetWorthPoint */
+        NetWorthPoint: {
+            /** Month Num */
+            month_num: number;
+            /** Month Label */
+            month_label: string;
+            /** Short */
+            short: string;
+            /** Value */
+            value: number;
+            /** Change */
+            change: number;
+            /** Bank */
+            bank: number;
+            /** Stocks */
+            stocks: number;
+            /** Crypto */
+            crypto: number;
+        };
         /** OverviewOut */
         OverviewOut: {
             /** Year */
@@ -2637,6 +2680,13 @@ export interface components {
             crypto_value: number;
             /** Stock Value */
             stock_value: number;
+            /** Net Worth */
+            net_worth: number;
+            /** Net Worth Baseline */
+            net_worth_baseline: number;
+            net_worth_chart: components["schemas"]["BalanceChart"];
+            /** Net Worth Breakdown */
+            net_worth_breakdown: components["schemas"]["NetWorthPoint"][];
         };
         /** PivotRow */
         PivotRow: {

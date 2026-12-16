@@ -36,3 +36,6 @@ class ExpenseListOut(BaseModel):
     page_size: int
     month: str | None  # the month filter in effect (YYYY-MM), None = all months
     category_id: int | None  # the category filter in effect, None = all
+    account_id: int | None = None  # the account filter in effect, None = all
+    q: str = ""  # search query in effect
+    filtered_total: float = 0.0  # sum of signed amounts across all matching rows

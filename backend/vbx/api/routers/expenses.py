@@ -22,6 +22,7 @@ from ..deps import DB, User
 from ..errors import ApiError
 from ..schemas.common import OkOut
 from ..schemas.expenses import ExpenseIn, ExpenseListOut, ExpenseOut
+from ..services.search import fold_search, row_matches_query
 
 router = APIRouter(prefix="/expenses", tags=["expenses"])
 
@@ -90,10 +91,13 @@ def list_expenses(
     conn: DB,
     month: str | None = None,
     category_id: str | None = None,
+    account_id: str | None = None,
+    q: str | None = None,
     page: str | None = None,
 ):
-    """month=YYYY-MM (invalid or blank = all months), category_id (not owned or
-    invalid = all categories), page (1-based, clamped to the last page).
+    """month=YYYY-MM (invalid or blank = all months), category_id / account_id
+    (not owned or invalid = all), q (accent/case-insensitive search across notes,
+    category, account and amount), page (1-based, clamped to the last page).
     LIST_PAGE_SIZE rows per page, newest first."""
     uid = user.id
     expense_filter_month = parse_optional_month(month)
@@ -113,23 +117,54 @@ def list_expenses(
         else:
             expense_where += " AND e.category_id = ?"
             expense_where_params.append(expense_filter_category_id)
+    expense_filter_account_id = normalize_optional_category_id(account_id)
+    if expense_filter_account_id is not None:
+        if not conn.execute(
+            "SELECT 1 FROM accounts WHERE id = ? AND user_id = ?",
+            (expense_filter_account_id, uid),
+        ).fetchone():
+            expense_filter_account_id = None
+        else:
+            expense_where += " AND e.account_id = ?"
+            expense_where_params.append(expense_filter_account_id)
 
-    expense_total = conn.execute(
-        f"SELECT COUNT(*) AS n FROM expenses e {expense_where}",
-        expense_where_params,
-    ).fetchone()["n"]
-    expense_num_pages = max(1, (expense_total + LIST_PAGE_SIZE - 1) // LIST_PAGE_SIZE)
-    expense_page = min(normalize_list_page(page), expense_num_pages)
-    expense_offset = (expense_page - 1) * LIST_PAGE_SIZE
-    rows = conn.execute(
-        f"""
-        {_SELECT}
-        {expense_where}
-        ORDER BY e.spent_at DESC
-        LIMIT ? OFFSET ?
-        """,
-        (*expense_where_params, LIST_PAGE_SIZE, expense_offset),
-    ).fetchall()
+    query_text = (q or "").strip()
+    if query_text:
+        folded = fold_search(query_text)
+        all_rows = conn.execute(
+            f"""
+            {_SELECT}
+            {expense_where}
+            ORDER BY e.spent_at DESC
+            """,
+            expense_where_params,
+        ).fetchall()
+        matched = [r for r in all_rows if row_matches_query(r, folded)]
+        expense_total = len(matched)
+        filtered_total = sum(float(r["amount"] or 0) for r in matched)
+        expense_num_pages = max(1, (expense_total + LIST_PAGE_SIZE - 1) // LIST_PAGE_SIZE)
+        expense_page = min(normalize_list_page(page), expense_num_pages)
+        expense_offset = (expense_page - 1) * LIST_PAGE_SIZE
+        rows = matched[expense_offset : expense_offset + LIST_PAGE_SIZE]
+    else:
+        agg = conn.execute(
+            f"SELECT COUNT(*) AS n, COALESCE(SUM(e.amount), 0) AS s FROM expenses e {expense_where}",
+            expense_where_params,
+        ).fetchone()
+        expense_total = agg["n"]
+        filtered_total = float(agg["s"] or 0)
+        expense_num_pages = max(1, (expense_total + LIST_PAGE_SIZE - 1) // LIST_PAGE_SIZE)
+        expense_page = min(normalize_list_page(page), expense_num_pages)
+        expense_offset = (expense_page - 1) * LIST_PAGE_SIZE
+        rows = conn.execute(
+            f"""
+            {_SELECT}
+            {expense_where}
+            ORDER BY e.spent_at DESC
+            LIMIT ? OFFSET ?
+            """,
+            (*expense_where_params, LIST_PAGE_SIZE, expense_offset),
+        ).fetchall()
     return ExpenseListOut(
         items=[_out(r) for r in rows],
         page=expense_page,
@@ -138,6 +173,9 @@ def list_expenses(
         page_size=LIST_PAGE_SIZE,
         month=expense_filter_month,
         category_id=expense_filter_category_id,
+        account_id=expense_filter_account_id,
+        q=query_text,
+        filtered_total=round(filtered_total, 2),
     )
 
 

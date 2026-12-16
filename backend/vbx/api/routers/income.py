@@ -22,6 +22,7 @@ from ..deps import DB, User
 from ..errors import ApiError
 from ..schemas.common import OkOut
 from ..schemas.income import IncomeIn, IncomeListOut, IncomeOut
+from ..services.search import fold_search, row_matches_query
 
 router = APIRouter(prefix="/income", tags=["income"])
 
@@ -92,10 +93,13 @@ def list_income(
     conn: DB,
     month: str | None = None,
     category_id: str | None = None,
+    account_id: str | None = None,
+    q: str | None = None,
     page: str | None = None,
 ):
-    """month=YYYY-MM (invalid or blank = all months), category_id (not owned or
-    invalid = all categories), page (1-based, clamped to the last page).
+    """month=YYYY-MM (invalid or blank = all months), category_id / account_id
+    (not owned or invalid = all), q (accent/case-insensitive search across notes,
+    category, account and amount), page (1-based, clamped to the last page).
     LIST_PAGE_SIZE rows per page, newest first."""
     uid = user.id
     income_filter_month = parse_optional_month(month)
@@ -115,23 +119,54 @@ def list_income(
         else:
             income_where += " AND i.category_id = ?"
             income_where_params.append(income_filter_category_id)
+    income_filter_account_id = normalize_optional_category_id(account_id)
+    if income_filter_account_id is not None:
+        if not conn.execute(
+            "SELECT 1 FROM accounts WHERE id = ? AND user_id = ?",
+            (income_filter_account_id, uid),
+        ).fetchone():
+            income_filter_account_id = None
+        else:
+            income_where += " AND i.account_id = ?"
+            income_where_params.append(income_filter_account_id)
 
-    income_total = conn.execute(
-        f"SELECT COUNT(*) AS n FROM income_entries i {income_where}",
-        income_where_params,
-    ).fetchone()["n"]
-    income_num_pages = max(1, (income_total + LIST_PAGE_SIZE - 1) // LIST_PAGE_SIZE)
-    income_page = min(normalize_list_page(page), income_num_pages)
-    income_offset = (income_page - 1) * LIST_PAGE_SIZE
-    rows = conn.execute(
-        f"""
-        {_SELECT}
-        {income_where}
-        ORDER BY i.received_at DESC
-        LIMIT ? OFFSET ?
-        """,
-        (*income_where_params, LIST_PAGE_SIZE, income_offset),
-    ).fetchall()
+    query_text = (q or "").strip()
+    if query_text:
+        folded = fold_search(query_text)
+        all_rows = conn.execute(
+            f"""
+            {_SELECT}
+            {income_where}
+            ORDER BY i.received_at DESC
+            """,
+            income_where_params,
+        ).fetchall()
+        matched = [r for r in all_rows if row_matches_query(r, folded)]
+        income_total = len(matched)
+        filtered_total = sum(float(r["amount"] or 0) for r in matched)
+        income_num_pages = max(1, (income_total + LIST_PAGE_SIZE - 1) // LIST_PAGE_SIZE)
+        income_page = min(normalize_list_page(page), income_num_pages)
+        income_offset = (income_page - 1) * LIST_PAGE_SIZE
+        rows = matched[income_offset : income_offset + LIST_PAGE_SIZE]
+    else:
+        agg = conn.execute(
+            f"SELECT COUNT(*) AS n, COALESCE(SUM(i.amount), 0) AS s FROM income_entries i {income_where}",
+            income_where_params,
+        ).fetchone()
+        income_total = agg["n"]
+        filtered_total = float(agg["s"] or 0)
+        income_num_pages = max(1, (income_total + LIST_PAGE_SIZE - 1) // LIST_PAGE_SIZE)
+        income_page = min(normalize_list_page(page), income_num_pages)
+        income_offset = (income_page - 1) * LIST_PAGE_SIZE
+        rows = conn.execute(
+            f"""
+            {_SELECT}
+            {income_where}
+            ORDER BY i.received_at DESC
+            LIMIT ? OFFSET ?
+            """,
+            (*income_where_params, LIST_PAGE_SIZE, income_offset),
+        ).fetchall()
     return IncomeListOut(
         items=[_out(r) for r in rows],
         page=income_page,
@@ -140,6 +175,9 @@ def list_income(
         page_size=LIST_PAGE_SIZE,
         month=income_filter_month,
         category_id=income_filter_category_id,
+        account_id=income_filter_account_id,
+        q=query_text,
+        filtered_total=round(filtered_total, 2),
     )
 
 

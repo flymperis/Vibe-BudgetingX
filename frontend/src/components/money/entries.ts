@@ -53,6 +53,10 @@ export interface EntryFilters {
   month: string | null
   /** Category id, or null for all categories. */
   categoryId: number | null
+  /** Account id, or null for all accounts. */
+  accountId?: number | null
+  /** Accent/case-insensitive search text across notes, category, account, amount. */
+  q?: string | null
 }
 
 export interface EntryPage {
@@ -63,20 +67,36 @@ export interface EntryPage {
   page_size: number
   month: string | null
   category_id: number | null
+  account_id?: number | null
+  q?: string
+  filtered_total?: number
 }
 
 export function fetchEntryPage(kind: EntryKind, filters: EntryFilters, page: number): Promise<EntryPage> {
+  const q = filters.q?.trim() || null
   return api
     .get<ListOut>(PATH[kind], {
-      params: { month: filters.month, category_id: filters.categoryId, page },
+      params: {
+        month: filters.month,
+        category_id: filters.categoryId,
+        account_id: filters.accountId ?? null,
+        q,
+        page,
+      },
     })
     .then((out) => ({ ...out, items: out.items.map((r) => toEntry(kind, r)) }))
 }
 
 /** The list with "load more" (pages of LIST_PAGE_SIZE, newest first). */
 export function useEntryList(kind: EntryKind, filters: EntryFilters) {
+  const q = filters.q?.trim() || null
   return useInfiniteQuery({
-    queryKey: entryKeys(kind).list({ month: filters.month, category: filters.categoryId }),
+    queryKey: entryKeys(kind).list({
+      month: filters.month,
+      category: filters.categoryId,
+      account: filters.accountId ?? null,
+      q,
+    }),
     queryFn: ({ pageParam }) => fetchEntryPage(kind, filters, pageParam),
     initialPageParam: 1,
     getNextPageParam: (last) => (last.page < last.pages ? last.page + 1 : undefined),

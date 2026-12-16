@@ -20,6 +20,14 @@ class BalancePoint(BaseModel):
     change: float  # vs the previous month (January: vs the value before the year)
 
 
+class NetWorthPoint(BalancePoint):
+    """Month-end total net worth (EUR) split by bank, stocks and crypto."""
+
+    bank: float
+    stocks: float
+    crypto: float
+
+
 class BalanceChart(BaseModel):
     """Old balance_line_chart_spec: 12 points; y axis from y_min to y_max
     (data range padded as the old chart did), middle tick y_mid."""
@@ -89,7 +97,11 @@ class OverviewOut(BaseModel):
     bank_chart: BalanceChart
     bank_balance: float  # selected account(s) through today
     crypto_value: float  # EUR, end of year or today
-    stock_value: float  # USD, end of year or today
+    stock_value: float  # EUR, end of year or today
+    net_worth: float  # all accounts + crypto + stocks (EUR)
+    net_worth_baseline: float  # all accounts + crypto + stocks before Jan 1 (EUR)
+    net_worth_chart: BalanceChart
+    net_worth_breakdown: list[NetWorthPoint]
 
 
 # --- spending ---------------------------------------------------------------------

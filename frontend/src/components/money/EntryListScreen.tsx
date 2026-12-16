@@ -1,19 +1,22 @@
-import { Loader2, PiggyBank, Plus, ReceiptText } from 'lucide-react'
+import { Loader2, PiggyBank, Plus, ReceiptText, Search, X } from 'lucide-react'
 import { AddButton } from '@/components/AddButton'
 import { AnimatePresence, m } from 'motion/react'
-import { useEffect, useId, useRef } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useQuickAdd } from '@/app/quick-add'
 import { useBootstrap, useToday } from '@/bootstrap/bootstrap'
+import { AccountAvatar } from '@/components/AccountAvatar'
 import { CategoryGlyph } from '@/components/CategoryIcon'
 import { ChipPicker } from '@/components/ChipPicker'
 import { EmptyState } from '@/components/EmptyState'
 import { ListGroup } from '@/components/ListGroup'
+import { Money } from '@/components/Money'
 import { listItemMotion } from '@/lib/motion'
 import { MonthSwitcher } from '@/components/MonthSwitcher'
 import { PageHeader } from '@/components/PageHeader'
 import { ListSkeleton } from '@/components/skeletons'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { MONTH_PARAM, useMonth } from '@/hooks/useMonth'
 import { useIsDesktop } from '@/hooks/useMediaQuery'
 import { useLang, useT } from '@/i18n'
@@ -27,10 +30,12 @@ import { useEntryActions } from './use-entry-actions'
 /** URL params of the list filters (besides `month`). */
 export const ALL_MONTHS_PARAM = 'all'
 export const CATEGORY_PARAM = 'category'
+export const ACCOUNT_PARAM = 'account'
+export const QUERY_PARAM = 'q'
 
 /**
- * The Expenses / Income screen: month (or all months) and category filters,
- * rows grouped by day, endless list with "load more", add / edit / delete.
+ * The Expenses / Income screen: month (or all months), search, account and
+ * category filters, rows grouped by day, endless list with "load more".
  */
 export function EntryListScreen({ kind }: { kind: EntryKind }) {
   const t = useT()
@@ -41,12 +46,24 @@ export function EntryListScreen({ kind }: { kind: EntryKind }) {
   const quickAdd = useQuickAdd()
   const actions = useEntryActions()
   const catLabel = useId()
+  const accLabel = useId()
   const { month } = useMonth()
   const [params, setParams] = useSearchParams()
   const allMonths = params.get(ALL_MONTHS_PARAM) === '1'
   const categoryParam = Number(params.get(CATEGORY_PARAM)) || null
+  const accountParam = Number(params.get(ACCOUNT_PARAM)) || null
+  const urlQuery = params.get(QUERY_PARAM) ?? ''
   const categories = kind === 'expense' ? boot.categories : boot.income_categories
+  const accounts = boot.accounts
   const categoryId = categories.some((c) => c.id === categoryParam) ? categoryParam : null
+  const accountId = accounts.some((a) => a.id === accountParam) ? accountParam : null
+
+  const [searchInput, setSearchInput] = useState(urlQuery)
+  const [prevUrlQuery, setPrevUrlQuery] = useState(urlQuery)
+  if (urlQuery !== prevUrlQuery) {
+    setPrevUrlQuery(urlQuery)
+    setSearchInput(urlQuery)
+  }
 
   const setParam = (name: string, value: string | null) =>
     setParams(
@@ -59,15 +76,42 @@ export function EntryListScreen({ kind }: { kind: EntryKind }) {
       { replace: true },
     )
 
-  const list = useEntryList(kind, { month: allMonths ? null : month, categoryId })
+  useEffect(() => {
+    const trimmed = searchInput.trim()
+    if (trimmed === urlQuery.trim()) return
+    const timer = window.setTimeout(() => {
+      setParams(
+        (prev) => {
+          const next = new URLSearchParams(prev)
+          if (!trimmed) next.delete(QUERY_PARAM)
+          else next.set(QUERY_PARAM, trimmed)
+          return next
+        },
+        { replace: true },
+      )
+    }, 250)
+    return () => window.clearTimeout(timer)
+  }, [searchInput, urlQuery, setParams])
+
+  const query = urlQuery.trim()
+  const hasFilters = categoryId !== null || accountId !== null || query.length > 0
+
+  const list = useEntryList(kind, {
+    month: allMonths ? null : month,
+    categoryId,
+    accountId,
+    q: query || null,
+  })
   const rows = flattenPages(list.data)
-  const total = list.data?.pages[0]?.total ?? 0
+  const firstPageData = list.data?.pages[0]
+  const total = firstPageData?.total ?? 0
+  const filteredTotal = firstPageData?.filtered_total
   const groups = groupByDay(rows)
   // Only rows of the first page may animate in: a new entry lands there, while
   // "load more" appends later pages, which should just appear.
-  const firstPage = new Set(list.data?.pages[0]?.items.map((e) => e.id))
+  const firstPage = new Set(firstPageData?.items.map((e) => e.id))
   // A different filter is a different list: remount it so nothing animates.
-  const listKey = `${kind}|${allMonths ? 'all' : month}|${categoryId ?? ''}`
+  const listKey = `${kind}|${allMonths ? 'all' : month}|${categoryId ?? ''}|${accountId ?? ''}|${query}`
 
   // Endless scrolling: load the next page when the sentinel comes into view.
   const sentinel = useRef<HTMLDivElement>(null)
@@ -124,6 +168,58 @@ export function EntryListScreen({ kind }: { kind: EntryKind }) {
         </Button>
       </div>
 
+      <div className="relative mb-3">
+        <Search
+          aria-hidden
+          className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+        />
+        <Input
+          type="search"
+          aria-label={t('money.searchLabel')}
+          placeholder={t('money.searchPlaceholder')}
+          value={searchInput}
+          onChange={(e) => setSearchInput(e.target.value)}
+          className="pr-9 pl-9"
+        />
+        {searchInput ? (
+          <button
+            type="button"
+            aria-label={t('money.clearSearch')}
+            onClick={() => {
+              setSearchInput('')
+              setParam(QUERY_PARAM, null)
+            }}
+            className="absolute top-1/2 right-2 grid size-7 -translate-y-1/2 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+          >
+            <X aria-hidden className="size-4" />
+          </button>
+        ) : null}
+      </div>
+
+      {accounts.length > 1 ? (
+        <>
+          <span id={accLabel} className="sr-only">
+            {t('money.accountFilter')}
+          </span>
+          <ChipPicker
+            bleed={!isDesktop}
+            labelledBy={accLabel}
+            label={t('money.accountFilter')}
+            value={accountId ?? 0}
+            onChange={(v) => setParam(ACCOUNT_PARAM, v ? String(v) : null)}
+            options={[
+              { value: 0, label: t('money.allAccounts') },
+              ...accounts.map((a) => ({
+                value: a.id,
+                label: a.name,
+                icon: <AccountAvatar name={a.name} bank={a.bank} size="xs" />,
+              })),
+            ]}
+            className={categories.length ? 'mb-2' : 'mb-4'}
+          />
+        </>
+      ) : null}
+
       {categories.length ? (
         <>
           <span id={catLabel} className="sr-only">
@@ -163,7 +259,7 @@ export function EntryListScreen({ kind }: { kind: EntryKind }) {
         <EmptyState
           icon={kind === 'expense' ? ReceiptText : PiggyBank}
           title={
-            categoryId !== null
+            hasFilters
               ? t(kind === 'expense' ? 'expenses.emptyFiltered' : 'income.emptyFiltered')
               : !allMonths
                 ? t(kind === 'expense' ? 'expenses.emptyMonth' : 'income.emptyMonth', {
@@ -181,8 +277,17 @@ export function EntryListScreen({ kind }: { kind: EntryKind }) {
         />
       ) : (
         <>
-          <p className="mx-1 mb-3 text-xs text-muted-foreground" aria-live="polite">
-            {total === 1 ? t('money.countOne') : t('money.count', { count: total })}
+          <p
+            className="mx-1 mb-3 flex items-baseline gap-1.5 text-xs text-muted-foreground"
+            aria-live="polite"
+          >
+            <span>{total === 1 ? t('money.countOne') : t('money.count', { count: total })}</span>
+            {filteredTotal !== undefined ? (
+              <>
+                <span aria-hidden>·</span>
+                <Money value={filteredTotal} className="font-semibold" />
+              </>
+            ) : null}
           </p>
           <div key={listKey} className="flex flex-col">
             <AnimatePresence initial={false}>

@@ -81,6 +81,30 @@ function overview(): Overview {
     bank_balance: 1600,
     crypto_value: 3655.22,
     stock_value: 6103.69,
+    net_worth: 11358.91,
+    net_worth_baseline: 9500,
+    net_worth_chart: {
+      points: months.map((m) => ({
+        month_num: m.month,
+        month_label: 'x',
+        short: 'x',
+        value: 11358.91,
+        change: 150,
+      })),
+      y_min: 9000,
+      y_max: 12000,
+      y_mid: 10500,
+    },
+    net_worth_breakdown: months.map((m) => ({
+      month_num: m.month,
+      month_label: 'x',
+      short: 'x',
+      bank: 1600,
+      stocks: 6103.69,
+      crypto: 3655.22,
+      value: 11358.91,
+      change: 150,
+    })),
   }
 }
 
@@ -106,6 +130,8 @@ describe('Reports overview', () => {
     expect(screen.getByText('1.000,00 € ανά ενεργό μήνα')).toBeInTheDocument()
     expect(screen.getByText('55,0%')).toBeInTheDocument()
     expect(screen.getByText('6.103,69 €')).toBeInTheDocument()
+    expect(screen.getByText('11.358,91 €')).toBeInTheDocument()
+    expect(screen.getByText('Συνολική αξία (Net Worth) μέσα στο 2026')).toBeInTheDocument()
     expect(screen.getByText(/Καλύτερος μήνας ο Ιανουάριος/)).toBeInTheDocument()
     const months = screen.getByRole('list', { name: 'Μήνα προς μήνα' })
     expect(within(months).getAllByRole('listitem')).toHaveLength(2)

@@ -15,6 +15,7 @@ import { cn } from '@/lib/utils'
 import { useOverview, type CashFlowMonth } from './api'
 import BalanceChart from './charts/BalanceChart'
 import CashFlowChart from './charts/CashFlowChart'
+import NetWorthChart from './charts/NetWorthChart'
 import { Hint, ReportCard, ReportError } from './ReportParts'
 import { parseAccountParam, useReportYear } from './year'
 import { YearSwitcher } from './YearSwitcher'
@@ -165,8 +166,26 @@ export default function ReportsOverviewPage() {
               amount={data.stock_value}
               amountProps={{ tone: 'all' }}
             />
+            <ListRow
+              title={t('reports.netWorth')}
+              subtitle={t('reports.netWorthSub')}
+              amount={data.net_worth}
+              amountProps={{ tone: 'all', className: 'font-bold' }}
+              className="bg-muted/40 font-semibold"
+            />
           </ListGroup>
-          <Hint className="mx-0.5 mt-2">{t('reports.notSummed')}</Hint>
+
+          <SectionHeader title={t('reports.netWorthTitle', { year })} />
+          <ReportCard>
+            <Hint>{t('reports.netWorthHint')}</Hint>
+            <NetWorthChart
+              chart={data.net_worth_chart}
+              breakdown={data.net_worth_breakdown}
+              year={year}
+              baseline={data.net_worth_baseline}
+              caption={t('reports.netWorthCaption', { year })}
+            />
+          </ReportCard>
 
           <SectionHeader title={t('reports.bankBalanceTitle', { year })} />
           <ReportCard>

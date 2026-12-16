@@ -371,6 +371,11 @@ def test_portfolio_values_by_month_end(client, monkeypatch):
 
     overview = api.get("/api/reports/overview", params={"year": "2024"}).json()
     assert (overview["crypto_value"], overview["stock_value"]) == (336.0, 96.0)
+    assert overview["net_worth"] == pytest.approx(overview["bank_balance"] + 336.0 + 96.0)
+    assert overview["net_worth_baseline"] == pytest.approx(overview["bank_baseline"] + 180.0)
+    assert len(overview["net_worth_breakdown"]) == 12
+    dec = overview["net_worth_breakdown"][11]
+    assert (dec["crypto"], dec["stocks"], dec["value"]) == (336.0, 96.0, dec["bank"] + 336.0 + 96.0)
 
 
 def test_portfolio_value_for_the_running_year_is_todays(client, monkeypatch):

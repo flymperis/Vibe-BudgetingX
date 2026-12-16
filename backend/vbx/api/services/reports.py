@@ -177,6 +177,35 @@ def overview(conn, user_id: int, year_raw: str | None, account_raw: str | None) 
         m["active"] = bool(m["income"] or m["expenses"])
     portfolios = _portfolios(conn, user_id, report_year, today_d)
     conn.commit()
+
+    if report_account_id is None:
+        all_bank_baseline = prev_balance_total
+        all_bank_live = report_live_balance
+        all_bank_monthly = report_balances_list
+    else:
+        all_bank_baseline = account_balance_at_cutoff(conn, jan1_this_year, user_id, None)
+        all_bank_live = account_balance_at_cutoff(conn, report_live_cutoff, user_id, None)
+        all_bank_monthly = monthly_total_balances_for_year(conn, report_year, today_d, user_id, None)
+
+    crypto_pts = portfolios["crypto_chart"]["points"]
+    stock_pts = portfolios["stock_chart"]["points"]
+    nw_monthly = [
+        all_bank_monthly[i] + float(crypto_pts[i]["value"]) + float(stock_pts[i]["value"])
+        for i in range(len(all_bank_monthly))
+    ]
+    nw_baseline = all_bank_baseline + float(portfolios["crypto_baseline"]) + float(portfolios["stock_baseline"])
+    nw_rows = build_monthly_chart_rows(nw_monthly, report_year, baseline=nw_baseline)
+    nw_breakdown = [
+        {
+            **r,
+            "bank": float(all_bank_monthly[i]),
+            "stocks": float(stock_pts[i]["value"]),
+            "crypto": float(crypto_pts[i]["value"]),
+        }
+        for i, r in enumerate(nw_rows)
+    ]
+    net_worth = all_bank_live + float(portfolios["crypto_value"]) + float(portfolios["stock_value"])
+
     return {
         "year": report_year,
         "current_year": today_d.year,
@@ -189,6 +218,10 @@ def overview(conn, user_id: int, year_raw: str | None, account_raw: str | None) 
         "bank_balance": report_live_balance,
         "crypto_value": portfolios["crypto_value"],
         "stock_value": portfolios["stock_value"],
+        "net_worth": net_worth,
+        "net_worth_baseline": nw_baseline,
+        "net_worth_chart": balance_chart(nw_rows),
+        "net_worth_breakdown": nw_breakdown,
     }
 
 
