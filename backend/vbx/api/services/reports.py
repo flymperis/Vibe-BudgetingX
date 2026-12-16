@@ -195,14 +195,15 @@ def overview(conn, user_id: int, year_raw: str | None, account_raw: str | None) 
     ]
     nw_baseline = all_bank_baseline + float(portfolios["crypto_baseline"]) + float(portfolios["stock_baseline"])
     nw_rows = build_monthly_chart_rows(nw_monthly, report_year, baseline=nw_baseline)
+    nw_chart = balance_chart(nw_rows)
     nw_breakdown = [
         {
-            **r,
+            **p,
             "bank": float(all_bank_monthly[i]),
             "stocks": float(stock_pts[i]["value"]),
             "crypto": float(crypto_pts[i]["value"]),
         }
-        for i, r in enumerate(nw_rows)
+        for i, p in enumerate(nw_chart["points"])
     ]
     net_worth = all_bank_live + float(portfolios["crypto_value"]) + float(portfolios["stock_value"])
 
@@ -220,7 +221,7 @@ def overview(conn, user_id: int, year_raw: str | None, account_raw: str | None) 
         "stock_value": portfolios["stock_value"],
         "net_worth": net_worth,
         "net_worth_baseline": nw_baseline,
-        "net_worth_chart": balance_chart(nw_rows),
+        "net_worth_chart": nw_chart,
         "net_worth_breakdown": nw_breakdown,
     }
 
